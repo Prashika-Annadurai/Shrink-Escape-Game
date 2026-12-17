@@ -10,6 +10,7 @@ export class GameLoop {
     this.rafId = null;
     this.lastTimestamp = 0;
     this.running = false;
+    this.fps = 60;
     this.tick = this.tick.bind(this);
   }
 
@@ -42,8 +43,13 @@ export class GameLoop {
     this.lastTimestamp = timestamp;
     const deltaTime = Math.min(Math.max(rawDelta, 0), this.maxDeltaSeconds);
 
+    if (rawDelta > 0) {
+      const instantFps = 1 / rawDelta;
+      this.fps = this.fps * 0.9 + instantFps * 0.1;
+    }
+
     this.update(deltaTime);
-    this.render();
+    this.render(deltaTime);
 
     this.rafId = requestAnimationFrame(this.tick);
   }

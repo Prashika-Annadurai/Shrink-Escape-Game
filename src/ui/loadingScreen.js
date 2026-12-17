@@ -1,4 +1,5 @@
 import { CANVAS_HEIGHT, CANVAS_WIDTH, PALETTE, TOTAL_LEVELS } from '../core/constants.js';
+import { drawRoundedRect } from '../rendering/drawUtils.js';
 
 /**
  * Basic loading screen rendered on the canvas while engine modules initialize.
@@ -74,7 +75,7 @@ export class LoadingScreen {
     const radius = 4;
 
     ctx.fillStyle = 'rgba(148, 163, 184, 0.16)';
-    this.drawRoundedRect(ctx, barX, barY, barWidth, barHeight, radius);
+    drawRoundedRect(ctx, barX, barY, barWidth, barHeight, radius);
     ctx.fill();
 
     // Progress bar fill
@@ -84,7 +85,7 @@ export class LoadingScreen {
       barGrad.addColorStop(0, PALETTE.accentCyan);
       barGrad.addColorStop(1, PALETTE.accentIndigo);
       ctx.fillStyle = barGrad;
-      this.drawRoundedRect(ctx, barX, barY, fillWidth, barHeight, radius);
+      drawRoundedRect(ctx, barX, barY, fillWidth, barHeight, radius);
       ctx.fill();
     }
 
@@ -95,20 +96,5 @@ export class LoadingScreen {
     ctx.fillText(`Loading ${pct}%`, centerX, barY + 26);
 
     ctx.restore();
-  }
-
-  drawRoundedRect(ctx, x, y, width, height, radius) {
-    const r = Math.min(radius, width / 2, height / 2);
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.lineTo(x + width - r, y);
-    ctx.quadraticCurveTo(x + width, y, x + width, y + r);
-    ctx.lineTo(x + width, y + height - r);
-    ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
-    ctx.lineTo(x + r, y + height);
-    ctx.quadraticCurveTo(x, y + height, x, y + height - r);
-    ctx.lineTo(x, y + r);
-    ctx.quadraticCurveTo(x, y, x + r, y);
-    ctx.closePath();
   }
 }
