@@ -1,6 +1,8 @@
 import { CANVAS_HEIGHT, CANVAS_WIDTH, GAME_STATES, RENDER_LAYERS } from './core/constants.js';
 import { GameLoop } from './core/gameLoop.js';
+import { InputManager } from './core/inputManager.js';
 import { StateManager } from './core/stateManager.js';
+import { Player } from './entities/player.js';
 import { LevelRegistry } from './levels/levelRegistry.js';
 import { Renderer } from './rendering/renderer.js';
 import { RenderScene } from './rendering/scene.js';
@@ -19,9 +21,18 @@ function bootstrap() {
   });
 
   const scene = new RenderScene();
+  const input = new InputManager(window);
   const stateManager = new StateManager(GAME_STATES.LOADING);
   const levelRegistry = new LevelRegistry();
-  const background = new GameBackground();
+  const activeLevel = levelRegistry.createLevel(1);
+  activeLevel.init();
+
+  const background = new GameBackground({
+    accentColor: activeLevel.accentColor,
+    showTitle: false,
+  });
+
+  const player = new Player({ x: 76, y: 508 });
 
   const loadingScreen = new LoadingScreen({
     onComplete: () => {
@@ -35,6 +46,11 @@ function bootstrap() {
       scene.add(RENDER_LAYERS.UI, loadingScreen);
     } else {
       scene.add(RENDER_LAYERS.BACKGROUND, background);
+      activeLevel.mountToScene(scene);
+      scene.add(RENDER_LAYERS.PLAYER, {
+        update: (deltaTime) => player.update(deltaTime, input, activeLevel.platforms),
+        render: (ctx) => player.render(ctx),
+      });
     }
   };
 
@@ -52,12 +68,20 @@ function bootstrap() {
     },
   });
 
-  // Expose read-only engine diagnostics for verification without polluting gameplay
+  // Expose read-only engine diagnostics for verification
   window.__SHRINK_ESCAPE__ = Object.freeze({
     canvasSize: { width: renderer.logicalWidth, height: renderer.logicalHeight },
     getState: () => stateManager.state,
     getFps: () => Math.round(gameLoop.fps),
     getFrameCount: () => renderer.frameCount,
+    getPlayerState: () => ({
+      x: Math.round(player.x),
+      y: Math.round(player.y),
+      vx: Math.round(player.vx),
+      vy: Math.round(player.vy),
+      isGrounded: player.isGrounded,
+      animState: player.animState,
+    }),
     levelCount: levelRegistry.getAllConfigs().length,
   });
 

@@ -12,6 +12,13 @@ export const LEVEL_CONFIGS = Object.freeze([
     subtitle: 'Chamber 01 — Initial Calibration',
     accentColor: '#38bdf8',
     scaleRange: { min: 0.4, max: 1.0 },
+    platforms: [
+      { x: 0, y: 556, width: 1000, height: 44 },
+      { x: 140, y: 452, width: 180, height: 22 },
+      { x: 400, y: 372, width: 200, height: 22 },
+      { x: 680, y: 292, width: 190, height: 22 },
+      { x: 220, y: 230, width: 140, height: 22 },
+    ],
   },
   {
     id: 2,

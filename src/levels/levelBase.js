@@ -17,9 +17,9 @@ export class LevelBase {
     this.accentColor = config.accentColor ?? '#38bdf8';
     this.scaleRange = config.scaleRange ?? { min: 0.25, max: 1.0 };
 
-    this.platforms = [];
-    this.obstacles = [];
-    this.objects = [];
+    this.platforms = config.platforms ? [...config.platforms] : [];
+    this.obstacles = config.obstacles ? [...config.obstacles] : [];
+    this.objects = config.objects ? [...config.objects] : [];
     this.initialized = false;
   }
 
