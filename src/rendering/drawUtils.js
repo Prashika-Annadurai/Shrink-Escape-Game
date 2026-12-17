@@ -1,0 +1,241 @@
+import { PALETTE } from '../core/constants.js';
+
+/**
+ * Traces a rounded rectangle path on the provided 2D context.
+ */
+export function drawRoundedRect(ctx, x, y, width, height, radius = 6) {
+  const r = Math.min(Math.max(radius, 0), width / 2, height / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + width - r, y);
+  ctx.quadraticCurveTo(x + width, y, x + width, y + r);
+  ctx.lineTo(x + width, y + height - r);
+  ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+  ctx.lineTo(x + r, y + height);
+  ctx.quadraticCurveTo(x, y + height, x, y + height - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+/**
+ * Draws a soft radial glow centered at (x, y).
+ */
+export function drawGlowCircle(ctx, x, y, radius, color) {
+  const grad = ctx.createRadialGradient(x, y, 0, x, y, radius);
+  grad.addColorStop(0, color);
+  grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/**
+ * Draws a modular stage platform with beveled surface, top accent trim, and subtle rivets.
+ */
+export function drawPlatform(
+  ctx,
+  {
+    x,
+    y,
+    width,
+    height,
+    accentColor = PALETTE.accentCyan,
+    fillColor = '#162235',
+    borderColor = 'rgba(148, 163, 184, 0.28)',
+    radius = 6,
+  }
+) {
+  ctx.save();
+
+  // Subtle drop shadow
+  ctx.fillStyle = 'rgba(2, 6, 14, 0.45)';
+  drawRoundedRect(ctx, x + 2, y + 4, width, height, radius);
+  ctx.fill();
+
+  // Platform body
+  const bodyGrad = ctx.createLinearGradient(x, y, x, y + height);
+  bodyGrad.addColorStop(0, fillColor);
+  bodyGrad.addColorStop(1, '#0c1322');
+  ctx.fillStyle = bodyGrad;
+  drawRoundedRect(ctx, x, y, width, height, radius);
+  ctx.fill();
+
+  // Border
+  ctx.strokeStyle = borderColor;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // Top energy/trim strip
+  ctx.fillStyle = accentColor;
+  drawRoundedRect(ctx, x + 2, y + 1.5, Math.max(width - 4, 0), Math.min(3, height * 0.25), 2);
+  ctx.fill();
+
+  // Subtle corner rivets on wider platforms
+  if (width >= 48 && height >= 16) {
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.35)';
+    const rivetY = y + height / 2 + 1;
+    ctx.beginPath();
+    ctx.arc(x + 10, rivetY, 1.5, 0, Math.PI * 2);
+    ctx.arc(x + width - 10, rivetY, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Draws a reusable obstacle ('barrier', 'hazard', or 'laser').
+ */
+export function drawObstacle(
+  ctx,
+  {
+    x,
+    y,
+    width,
+    height,
+    type = 'barrier',
+    phase = 0,
+    accentColor = '#f87171',
+  }
+) {
+  ctx.save();
+
+  if (type === 'laser') {
+    const pulse = 0.65 + 0.35 * Math.sin(phase * 4);
+    const midY = y + height / 2;
+
+    // Outer beam glow
+    ctx.strokeStyle = `rgba(248, 113, 113, ${0.25 * pulse})`;
+    ctx.lineWidth = Math.max(height, 8);
+    ctx.beginPath();
+    ctx.moveTo(x, midY);
+    ctx.lineTo(x + width, midY);
+    ctx.stroke();
+
+    // Core beam
+    ctx.strokeStyle = accentColor;
+    ctx.lineWidth = Math.max(height * 0.35, 2.5);
+    ctx.beginPath();
+    ctx.moveTo(x, midY);
+    ctx.lineTo(x + width, midY);
+    ctx.stroke();
+
+    // Emitter caps
+    ctx.fillStyle = '#334155';
+    drawRoundedRect(ctx, x - 3, midY - 6, 6, 12, 2);
+    ctx.fill();
+    drawRoundedRect(ctx, x + width - 3, midY - 6, 6, 12, 2);
+    ctx.fill();
+  } else if (type === 'hazard') {
+    ctx.fillStyle = '#1e1b2e';
+    drawRoundedRect(ctx, x, y, width, height, 4);
+    ctx.fill();
+
+    // Diagonal warning stripes clipped to obstacle bounds
+    ctx.beginPath();
+    drawRoundedRect(ctx, x, y, width, height, 4);
+    ctx.clip();
+
+    ctx.strokeStyle = accentColor;
+    ctx.lineWidth = 4;
+    const step = 14;
+    for (let sx = x - height; sx < x + width + height; sx += step) {
+      ctx.beginPath();
+      ctx.moveTo(sx, y + height);
+      ctx.lineTo(sx + height, y);
+      ctx.stroke();
+    }
+  } else {
+    // Default solid barrier
+    ctx.fillStyle = '#1e293b';
+    drawRoundedRect(ctx, x, y, width, height, 4);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(248, 113, 113, 0.45)';
+    ctx.lineWidth = 1.25;
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Draws a reusable interactive/decorative game object ('portal', 'shrinkPad', 'collectible', or 'box').
+ */
+export function drawGameObject(
+  ctx,
+  {
+    x,
+    y,
+    width = 32,
+    height = 32,
+    radius = 16,
+    type = 'box',
+    phase = 0,
+    accentColor = PALETTE.accentCyan,
+  }
+) {
+  ctx.save();
+
+  if (type === 'portal') {
+    const pulse = 1 + Math.sin(phase * 2.5) * 0.06;
+    drawGlowCircle(ctx, x, y, radius * 1.6 * pulse, 'rgba(56, 189, 248, 0.22)');
+
+    ctx.strokeStyle = accentColor;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(x, y, radius * pulse, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(224, 242, 254, 0.75)';
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.arc(x, y, radius * 0.62, phase, phase + Math.PI * 1.4);
+    ctx.stroke();
+  } else if (type === 'shrinkPad') {
+    ctx.fillStyle = 'rgba(52, 211, 153, 0.16)';
+    drawRoundedRect(ctx, x, y, width, height, 5);
+    ctx.fill();
+
+    ctx.strokeStyle = accentColor;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Animated inward chevrons
+    const offset = (Math.sin(phase * 3) + 1) * 2;
+    const cx = x + width / 2;
+    const cy = y + height / 2;
+    ctx.strokeStyle = accentColor;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - 8 + offset, cy - 4);
+    ctx.lineTo(cx - 3 + offset, cy);
+    ctx.lineTo(cx - 8 + offset, cy + 4);
+    ctx.moveTo(cx + 8 - offset, cy - 4);
+    ctx.lineTo(cx + 3 - offset, cy);
+    ctx.lineTo(cx + 8 - offset, cy + 4);
+    ctx.stroke();
+  } else if (type === 'collectible') {
+    const bobY = y + Math.sin(phase * 3) * 3;
+    drawGlowCircle(ctx, x, bobY, radius * 1.4, 'rgba(129, 140, 248, 0.22)');
+
+    ctx.fillStyle = accentColor;
+    ctx.beginPath();
+    ctx.moveTo(x, bobY - radius * 0.7);
+    ctx.lineTo(x + radius * 0.6, bobY);
+    ctx.lineTo(x, bobY + radius * 0.7);
+    ctx.lineTo(x - radius * 0.6, bobY);
+    ctx.closePath();
+    ctx.fill();
+  } else {
+    ctx.fillStyle = '#1e293b';
+    drawRoundedRect(ctx, x, y, width, height, 4);
+    ctx.fill();
+    ctx.strokeStyle = accentColor;
+    ctx.lineWidth = 1.25;
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
