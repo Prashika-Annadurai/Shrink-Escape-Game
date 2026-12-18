@@ -79,6 +79,9 @@ export class LevelCompleteScreen {
     // Score breakdown rows
     const rows = [
       ['Energy Cores', `${this.level.collectedCount}/${this.level.totalCollectibles} (+${breakdown.coresScore})`],
+      ...(this.level.totalTargets > 0
+        ? [['Dual Targets', breakdown.targetsScore > 0 ? `+${breakdown.targetsScore}` : '+0']]
+        : []),
       ['Time Bonus', `+${breakdown.timeBonus} (${breakdown.elapsedTime.toFixed(1)}s)`],
       ['Zero-Fall Bonus', breakdown.noFallBonus > 0 ? `+${breakdown.noFallBonus}` : '+0'],
     ];

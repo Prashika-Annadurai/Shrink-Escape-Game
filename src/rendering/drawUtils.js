@@ -108,6 +108,8 @@ export function drawObstacle(
     accentColor = '#f87171',
     allowedForm = null,
     playerForm = 'large',
+    active = true,
+    warning = false,
   }
 ) {
   ctx.save();
@@ -203,6 +205,40 @@ export function drawObstacle(
     ctx.fillStyle = activeColor;
     ctx.font = '700 8px "Segoe UI", system-ui, sans-serif';
     ctx.fillText(unlocked ? 'SAVED' : 'CHECKPOINT', x, y - 40);
+  } else if (type === 'target') {
+    const stateColor = unlocked
+      ? PALETTE.accentEmerald
+      : reached
+        ? '#fbbf24'
+        : '#64748b';
+
+    if (unlocked || reached) {
+      drawGlowCircle(ctx, x, y, radius * 1.45, unlocked ? 'rgba(52, 211, 153, 0.24)' : 'rgba(251, 191, 36, 0.24)');
+    }
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = stateColor;
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    // Countdown arc while temporarily active before both are locked
+    if (reached && !unlocked && progress > 0) {
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(x, y, radius + 4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
+      ctx.stroke();
+    }
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = stateColor;
+    ctx.font = '700 9px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(label || 'SW', x, y);
   } else {
       // Solid blocked energy gate
       ctx.fillStyle = `rgba(248, 113, 113, ${0.18 * pulse})`;
@@ -249,6 +285,91 @@ export function drawObstacle(
     ctx.fill();
     drawRoundedRect(ctx, x + width - 3, midY - 6, 6, 12, 2);
     ctx.fill();
+  } else if (type === 'timedLaser') {
+    const midX = x + width / 2;
+    const isVertical = height >= width;
+
+    // Emitter caps
+    ctx.fillStyle = '#334155';
+    if (isVertical) {
+      drawRoundedRect(ctx, midX - 8, y - 3, 16, 6, 2);
+      ctx.fill();
+      drawRoundedRect(ctx, midX - 8, y + height - 3, 16, 6, 2);
+      ctx.fill();
+    } else {
+      drawRoundedRect(ctx, x - 3, y + height / 2 - 8, 6, 16, 2);
+      ctx.fill();
+      drawRoundedRect(ctx, x + width - 3, y + height / 2 - 8, 6, 16, 2);
+      ctx.fill();
+    }
+
+    if (active) {
+      const pulse = 0.7 + 0.3 * Math.sin(phase * 14);
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 * pulse})`;
+      ctx.lineWidth = 12;
+      ctx.beginPath();
+      if (isVertical) {
+        ctx.moveTo(midX, y);
+        ctx.lineTo(midX, y + height);
+      } else {
+        ctx.moveTo(x, y + height / 2);
+        ctx.lineTo(x + width, y + height / 2);
+      }
+      ctx.stroke();
+
+      ctx.strokeStyle = '#f87171';
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+    } else if (warning) {
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
+      ctx.setLineDash([5, 5]);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      if (isVertical) {
+        ctx.moveTo(midX, y);
+        ctx.lineTo(midX, y + height);
+      } else {
+        ctx.moveTo(x, y + height / 2);
+        ctx.lineTo(x + width, y + height / 2);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else {
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+      ctx.setLineDash([3, 6]);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      if (isVertical) {
+        ctx.moveTo(midX, y);
+        ctx.lineTo(midX, y + height);
+      } else {
+        ctx.moveTo(x, y + height / 2);
+        ctx.lineTo(x + width, y + height / 2);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  } else if (type === 'ventBlade') {
+    const cx = x + width / 2;
+    const cy = y + height / 2;
+    const r = Math.min(width, height) * 0.48;
+
+    drawGlowCircle(ctx, cx, cy, r * 1.4, 'rgba(248, 113, 113, 0.22)');
+
+    ctx.translate(cx, cy);
+    ctx.rotate(phase * 7);
+
+    ctx.fillStyle = '#334155';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.35, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#f87171';
+    for (let i = 0; i < 4; i += 1) {
+      ctx.rotate(Math.PI / 2);
+      drawRoundedRect(ctx, -2.5, -r, 5, r * 0.8, 2);
+      ctx.fill();
+    }
   } else if (type === 'hazard') {
     ctx.fillStyle = '#1e1b2e';
     drawRoundedRect(ctx, x, y, width, height, 4);
@@ -298,6 +419,8 @@ export function drawGameObject(
     collected = false,
     unlocked = true,
     reached = false,
+    progress = 0,
+    label = '',
   }
 ) {
   if (type === 'collectible' && collected) {
@@ -420,6 +543,40 @@ export function drawGameObject(
     ctx.fillStyle = activeColor;
     ctx.font = '700 8px "Segoe UI", system-ui, sans-serif';
     ctx.fillText(unlocked ? 'SAVED' : 'CHECKPOINT', x, y - 40);
+  } else if (type === 'target') {
+    const stateColor = unlocked
+      ? PALETTE.accentEmerald
+      : reached
+        ? '#fbbf24'
+        : '#64748b';
+
+    if (unlocked || reached) {
+      drawGlowCircle(ctx, x, y, radius * 1.45, unlocked ? 'rgba(52, 211, 153, 0.24)' : 'rgba(251, 191, 36, 0.24)');
+    }
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = stateColor;
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    // Countdown arc while temporarily active before both are locked
+    if (reached && !unlocked && progress > 0) {
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(x, y, radius + 4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
+      ctx.stroke();
+    }
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = stateColor;
+    ctx.font = '700 9px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(label || 'SW', x, y);
   } else {
     ctx.fillStyle = '#1e293b';
     drawRoundedRect(ctx, x, y, width, height, 4);

@@ -79,9 +79,12 @@ export class GameHUD {
   renderObjectiveCard(ctx) {
     const total = this.level.totalCollectibles;
     const collected = this.level.collectedCount;
+    const hasTargets = this.level.totalTargets > 0;
+    const targetsLocked = this.level.areTargetsComplete;
+    const activeTargets = this.level.activeTargetsCount;
     const unlocked = this.level.isPortalUnlocked;
 
-    const cardW = 246;
+    const cardW = hasTargets ? 290 : 246;
     const cardH = 50;
     const cardX = (CANVAS_WIDTH - cardW) / 2;
     const cardY = 14;
@@ -98,11 +101,17 @@ export class GameHUD {
     ctx.textBaseline = 'middle';
     ctx.fillStyle = unlocked ? PALETTE.accentEmerald : PALETTE.textMuted;
     ctx.font = '700 10px "Segoe UI", system-ui, sans-serif';
-    ctx.fillText(
-      unlocked ? 'OBJECTIVE: REACH EXIT PORTAL' : `OBJECTIVE: COLLECT CORES (${collected}/${total})`,
-      CANVAS_WIDTH / 2,
-      cardY + 16
-    );
+
+    let headerText = `OBJECTIVE: COLLECT CORES (${collected}/${total})`;
+    if (unlocked) {
+      headerText = 'OBJECTIVE: REACH EXIT PORTAL';
+    } else if (hasTargets && !targetsLocked) {
+      headerText = `CORES ${collected}/${total}  •  TARGETS ${activeTargets}/${this.level.totalTargets}`;
+    } else if (hasTargets && targetsLocked) {
+      headerText = `CORES ${collected}/${total}  •  TARGETS LOCKED`;
+    }
+
+    ctx.fillText(headerText, CANVAS_WIDTH / 2, cardY + 16);
 
     // Visual core pips
     const pipSpacing = 22;
@@ -154,7 +163,9 @@ export class GameHUD {
       cardY + 16
     );
 
-    const score = this.level.collectedCount * 100;
+    const score =
+      this.level.collectedCount * 100 +
+      (this.level.totalTargets > 0 && this.level.areTargetsComplete ? 200 : 0);
     ctx.fillStyle = PALETTE.textPrimary;
     ctx.font = '600 12px "Segoe UI", system-ui, sans-serif';
     ctx.fillText(

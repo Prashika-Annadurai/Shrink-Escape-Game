@@ -1,10 +1,13 @@
 import { CANVAS_HEIGHT, PALETTE, RENDER_LAYERS } from '../core/constants.js';
-import { isColliderSolidForForm, overlapsCircleAABB } from '../physics/physics.js';
+import { isColliderSolidForForm, overlapsAABB, overlapsCircleAABB } from '../physics/physics.js';
 import { drawGameObject, drawHintBadge, drawObstacle, drawPlatform } from '../rendering/drawUtils.js';
+
+const HAZARD_TYPES = new Set(['ventBlade', 'timedLaser', 'hazard']);
 
 /**
  * Base contract for all playable levels in SHRINK ESCAPE.
- * Provides layered rendering, checkpoints, fall recovery, particle feedback, and scoring.
+ * Supports moving platforms, moving/timed hazards, dual simultaneous targets,
+ * checkpoints, fall recovery, particle feedback, and scoring.
  */
 export class LevelBase {
   constructor(config) {
@@ -26,6 +29,7 @@ export class LevelBase {
     this.obstacles = [];
     this.objects = [];
     this.collectibles = [];
+    this.targets = [];
     this.checkpoints = [];
     this.hints = [];
     this.effects = [];
@@ -33,6 +37,7 @@ export class LevelBase {
 
     this.activeSpawn = { x: this.spawn.x, bottomY: this.spawn.y + 48 };
     this.collectedCount = 0;
+    this.targetsLocked = false;
     this.portalReached = false;
     this.recoveryCount = 0;
     this.elapsedTime = 0;
@@ -47,8 +52,24 @@ export class LevelBase {
   }
 
   init() {
-    this.platforms = this.config.platforms ? this.config.platforms.map((p) => ({ ...p })) : [];
-    this.obstacles = this.config.obstacles ? this.config.obstacles.map((o) => ({ ...o })) : [];
+    this.platforms = this.config.platforms
+      ? this.config.platforms.map((p) => ({
+          ...p,
+          baseX: p.x,
+          baseY: p.y,
+          dx: 0,
+          dy: 0,
+        }))
+      : [];
+    this.obstacles = this.config.obstacles
+      ? this.config.obstacles.map((o) => ({
+          ...o,
+          baseX: o.x,
+          baseY: o.y,
+          active: o.type !== 'timedLaser',
+          warning: false,
+        }))
+      : [];
     this.objects = this.config.objects ? this.config.objects.map((obj) => ({ ...obj })) : [];
     this.collectibles = this.config.collectibles
       ? this.config.collectibles.map((c) => ({
@@ -56,6 +77,16 @@ export class LevelBase {
           collected: false,
           ...c,
           type: 'collectible',
+        }))
+      : [];
+    this.targets = this.config.targets
+      ? this.config.targets.map((t) => ({
+          radius: 15,
+          linkDuration: 12,
+          activeTimer: 0,
+          locked: false,
+          ...t,
+          type: 'target',
         }))
       : [];
     this.checkpoints = this.config.checkpoints
@@ -74,6 +105,7 @@ export class LevelBase {
 
     this.activeSpawn = { x: this.spawn.x, bottomY: this.spawn.y + 48 };
     this.collectedCount = 0;
+    this.targetsLocked = this.targets.length === 0;
     this.portalReached = false;
     this.recoveryCount = 0;
     this.elapsedTime = 0;
@@ -84,28 +116,62 @@ export class LevelBase {
     return this.collectibles.length;
   }
 
+  get totalTargets() {
+    return this.targets.length;
+  }
+
+  get activeTargetsCount() {
+    return this.targets.filter((t) => t.locked || t.activeTimer > 0).length;
+  }
+
+  get areTargetsComplete() {
+    return this.targets.length === 0 || this.targetsLocked;
+  }
+
   get isPortalUnlocked() {
-    return this.collectedCount >= this.totalCollectibles;
+    return this.collectedCount >= this.totalCollectibles && this.areTargetsComplete;
   }
 
   getScoreBreakdown() {
     const coresScore = this.collectedCount * 100;
+    const targetsScore = this.totalTargets > 0 && this.targetsLocked ? 200 : 0;
     const timeBonus = Math.max(0, Math.round(450 - this.elapsedTime * 8));
     const noFallBonus = this.recoveryCount === 0 ? 150 : 0;
     return {
       coresScore,
+      targetsScore,
       timeBonus,
       noFallBonus,
-      total: coresScore + timeBonus + noFallBonus,
+      total: coresScore + targetsScore + timeBonus + noFallBonus,
       elapsedTime: this.elapsedTime,
     };
   }
 
   getSolidCollidersForForm(form) {
-    const activeObstacles = this.obstacles.filter((obstacle) =>
-      isColliderSolidForForm(obstacle, form)
+    const activeObstacles = this.obstacles.filter(
+      (obstacle) => !HAZARD_TYPES.has(obstacle.type) && isColliderSolidForForm(obstacle, form)
     );
     return [...this.platforms, ...activeObstacles];
+  }
+
+  carryPlayerOnPlatforms(player) {
+    if (!player || !player.isGrounded) {
+      return;
+    }
+    const playerBottom = player.y + player.height;
+    for (const plat of this.platforms) {
+      if (plat.dx === 0 && plat.dy === 0) {
+        continue;
+      }
+      const onTop = Math.abs(playerBottom - plat.y) <= 3;
+      const horizOverlap =
+        player.x + player.width > plat.x && player.x < plat.x + plat.width;
+      if (onTop && horizOverlap) {
+        player.x += plat.dx;
+        player.y += plat.dy;
+        break;
+      }
+    }
   }
 
   spawnBurstFeedback(x, y, color, label) {
@@ -150,7 +216,7 @@ export class LevelBase {
     }
   }
 
-  recoverPlayer(player) {
+  recoverPlayer(player, reason = 'RECOVERED') {
     player.x = this.activeSpawn.x;
     player.y = this.activeSpawn.bottomY - player.height;
     player.vx = 0;
@@ -160,10 +226,67 @@ export class LevelBase {
     this.recoveryCount += 1;
 
     if (typeof player.spawnTransformEffects === 'function') {
-      player.spawnTransformEffects(this.accentColor);
+      player.spawnTransformEffects(reason === 'HAZARD HIT!' ? '#f87171' : this.accentColor);
     }
-    this.spawnBurstFeedback(player.x + player.width / 2, player.y + player.height / 2, this.accentColor, 'RECOVERED');
-    this.callbacks.onRecover?.();
+    this.spawnBurstFeedback(
+      player.x + player.width / 2,
+      player.y + player.height / 2,
+      reason === 'HAZARD HIT!' ? '#f87171' : this.accentColor,
+      reason
+    );
+    this.callbacks.onRecover?.(reason);
+  }
+
+  updateDynamicEntities(deltaTime) {
+    for (const p of this.platforms) {
+      if (!p.moveAxis) {
+        p.dx = 0;
+        p.dy = 0;
+        continue;
+      }
+      const prevX = p.x;
+      const prevY = p.y;
+      const offset = Math.sin(this.elapsedTime * (p.moveSpeed ?? 1.5) + (p.phaseOffset ?? 0)) * (p.moveRange ?? 60);
+      if (p.moveAxis === 'x') {
+        p.x = p.baseX + offset;
+      } else if (p.moveAxis === 'y') {
+        p.y = p.baseY + offset;
+      }
+      p.dx = p.x - prevX;
+      p.dy = p.y - prevY;
+    }
+
+    for (const obs of this.obstacles) {
+      if (obs.moveAxis) {
+        const offset =
+          Math.sin(this.elapsedTime * (obs.moveSpeed ?? 1.8) + (obs.phaseOffset ?? 0)) *
+          (obs.moveRange ?? 60);
+        if (obs.moveAxis === 'x') {
+          obs.x = obs.baseX + offset;
+        } else if (obs.moveAxis === 'y') {
+          obs.y = obs.baseY + offset;
+        }
+      }
+
+      if (obs.type === 'timedLaser') {
+        const cycle = obs.cycleDuration ?? 3.2;
+        const activeStart = obs.activeStart ?? 1.6;
+        const activeEnd = obs.activeEnd ?? 2.8;
+        const warnDuration = obs.warningDuration ?? 0.6;
+        const t = (this.elapsedTime + (obs.phaseOffset ?? 0)) % cycle;
+
+        obs.active = t >= activeStart && t <= activeEnd;
+        obs.warning = !obs.active && t >= activeStart - warnDuration && t < activeStart;
+      }
+    }
+
+    if (!this.targetsLocked && this.targets.length > 0) {
+      for (const target of this.targets) {
+        if (target.activeTimer > 0) {
+          target.activeTimer = Math.max(0, target.activeTimer - deltaTime);
+        }
+      }
+    }
   }
 
   update(deltaTime, player) {
@@ -171,7 +294,8 @@ export class LevelBase {
       this.elapsedTime += deltaTime;
     }
 
-    // Update active visual feedback effects
+    this.updateDynamicEntities(deltaTime);
+
     for (let i = this.effects.length - 1; i >= 0; i -= 1) {
       const fx = this.effects[i];
       fx.life += deltaTime;
@@ -194,7 +318,15 @@ export class LevelBase {
     this.playerForm = player.form;
 
     if (this.allowFallOut && player.y > CANVAS_HEIGHT + 20) {
-      this.recoverPlayer(player);
+      this.recoverPlayer(player, 'RECOVERED');
+    }
+
+    // Active hazard collision check
+    for (const obs of this.obstacles) {
+      if (HAZARD_TYPES.has(obs.type) && obs.active && overlapsAABB(player, obs)) {
+        this.recoverPlayer(player, 'HAZARD HIT!');
+        break;
+      }
     }
 
     for (const cp of this.checkpoints) {
@@ -206,6 +338,34 @@ export class LevelBase {
         };
         this.spawnBurstFeedback(cp.x, cp.y - 24, PALETTE.accentEmerald, 'CHECKPOINT SAVED!');
         this.callbacks.onCheckpoint?.(cp);
+      }
+    }
+
+    // Dual simultaneous target activation
+    if (!this.targetsLocked && this.targets.length > 0) {
+      for (const target of this.targets) {
+        if (overlapsCircleAABB(target, player)) {
+          const wasInactive = target.activeTimer <= 0;
+          target.activeTimer = target.linkDuration;
+          if (wasInactive) {
+            this.spawnBurstFeedback(target.x, target.y, '#fbbf24', `${target.label || 'TARGET'} ACTIVE!`);
+            this.callbacks.onTargetActivate?.(target);
+          }
+        }
+      }
+
+      if (this.targets.every((t) => t.activeTimer > 0)) {
+        this.targetsLocked = true;
+        for (const t of this.targets) {
+          t.locked = true;
+        }
+        this.spawnBurstFeedback(
+          this.targets[0].x,
+          this.targets[0].y - 16,
+          PALETTE.accentEmerald,
+          'TARGETS LINKED!'
+        );
+        this.callbacks.onTargetsLocked?.();
       }
     }
 
@@ -243,12 +403,50 @@ export class LevelBase {
   }
 
   renderPlatforms(ctx, elapsedTime = 0) {
+    // Draw subtle rail guides for moving platforms
+    ctx.save();
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
+    ctx.setLineDash([4, 4]);
+    ctx.lineWidth = 1.25;
+    for (const p of this.platforms) {
+      if (p.moveAxis === 'x') {
+        const cy = p.baseY + p.height / 2;
+        ctx.beginPath();
+        ctx.moveTo(p.baseX - p.moveRange + p.width / 2, cy);
+        ctx.lineTo(p.baseX + p.moveRange + p.width / 2, cy);
+        ctx.stroke();
+      } else if (p.moveAxis === 'y') {
+        const cx = p.baseX + p.width / 2;
+        ctx.beginPath();
+        ctx.moveTo(cx, p.baseY - p.moveRange + p.height / 2);
+        ctx.lineTo(cx, p.baseY + p.moveRange + p.height / 2);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+
     for (const platform of this.platforms) {
       drawPlatform(ctx, { accentColor: this.accentColor, phase: elapsedTime, ...platform });
     }
   }
 
   renderObstacles(ctx, elapsedTime = 0) {
+    // Draw rail tracks for moving hazards
+    ctx.save();
+    ctx.strokeStyle = 'rgba(248, 113, 113, 0.22)';
+    ctx.setLineDash([4, 4]);
+    ctx.lineWidth = 1.25;
+    for (const obs of this.obstacles) {
+      if (obs.moveAxis === 'x') {
+        const cy = obs.baseY + obs.height / 2;
+        ctx.beginPath();
+        ctx.moveTo(obs.baseX - obs.moveRange + obs.width / 2, cy);
+        ctx.lineTo(obs.baseX + obs.moveRange + obs.width / 2, cy);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+
     for (const obstacle of this.obstacles) {
       drawObstacle(ctx, {
         phase: elapsedTime,
@@ -259,7 +457,6 @@ export class LevelBase {
   }
 
   renderObjects(ctx, elapsedTime = 0) {
-    // Subtle start-point pad indicator
     ctx.save();
     const padX = this.spawn.x + 17;
     const padY = this.spawn.y + 48;
@@ -285,6 +482,16 @@ export class LevelBase {
         phase: elapsedTime,
         unlocked: cp.activated,
         ...cp,
+      });
+    }
+
+    for (const target of this.targets) {
+      drawGameObject(ctx, {
+        phase: elapsedTime,
+        unlocked: target.locked,
+        reached: target.activeTimer > 0,
+        progress: target.linkDuration > 0 ? target.activeTimer / target.linkDuration : 0,
+        ...target,
       });
     }
 
