@@ -49,7 +49,11 @@ function bootstrap() {
     scene.add(RENDER_LAYERS.PLAYER, {
       update: (deltaTime) => {
         const solidColliders = activeLevel.getSolidCollidersForForm(player.form);
-        player.update(deltaTime, input, solidColliders);
+        player.update(deltaTime, input, solidColliders, {
+          width: CANVAS_WIDTH,
+          height: CANVAS_HEIGHT,
+          clampBottom: !activeLevel.allowFallOut,
+        });
         activeLevel.update(deltaTime, player);
 
         if (activeLevel.portalReached && activeLevel.id < TOTAL_LEVELS) {

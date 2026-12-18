@@ -1,4 +1,5 @@
 import { TOTAL_LEVELS } from '../core/constants.js';
+import { Level1 } from './level1.js';
 import { LevelBase } from './levelBase.js';
 import { LEVEL_CONFIGS } from './levelDesigns.js';
 
@@ -11,6 +12,7 @@ export class LevelRegistry {
     }
     this.configs = configs;
     this.factories = new Map();
+    this.registerFactory(1, (config) => new Level1(config));
   }
 
   registerFactory(levelId, factoryFn) {

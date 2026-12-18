@@ -9,6 +9,7 @@ export const LEVEL_CONFIGS = Object.freeze([
     subtitle: 'Chamber 01 — Initial Calibration',
     accentColor: '#38bdf8',
     scaleRange: { min: 0.4, max: 1.0 },
+    allowFallOut: true,
     theme: {
       id: 'threshold',
       bgTop: '#08101e',
@@ -18,25 +19,45 @@ export const LEVEL_CONFIGS = Object.freeze([
       glowSecondary: 'rgba(129, 140, 248, 0.10)',
       accentColor: '#38bdf8',
     },
-    spawn: { x: 56, y: 508 },
+    spawn: { x: 48, y: 508 },
     platforms: [
-      { x: 0, y: 556, width: 1000, height: 44 },
-      { x: 130, y: 468, width: 145, height: 22 },
-      { x: 340, y: 384, width: 170, height: 22 },
-      { x: 590, y: 304, width: 210, height: 22 },
+      // Left floor (Step 1) and Right floor (Step 2) separated by a recoverable pit
+      { x: 0, y: 556, width: 320, height: 44 },
+      { x: 375, y: 488, width: 150, height: 22 },
+      { x: 560, y: 556, width: 440, height: 44 },
+      { x: 845, y: 478, width: 70, height: 20 },
     ],
     obstacles: [
-      { x: 295, y: 468, width: 24, height: 88, type: 'wall' },
-      { x: 360, y: 496, width: 150, height: 24, type: 'narrowTunnel' },
-      { x: 585, y: 486, width: 18, height: 70, type: 'heightGate', allowedForm: 'tiny' },
-      { x: 640, y: 246, width: 120, height: 22, type: 'lowCeiling' },
+      // Step 1: Jumpable hurdle wall for Large form
+      { x: 150, y: 512, width: 22, height: 44, type: 'wall' },
+      // Step 2: Narrow 38px-clearance tunnel (Tiny 26px passes; Large 48px blocked)
+      { x: 640, y: 494, width: 145, height: 24, type: 'narrowTunnel' },
+      // Step 2: Height-restricted gate (blocks Large; opens for Tiny)
+      { x: 805, y: 486, width: 18, height: 70, type: 'heightGate', allowedForm: 'tiny' },
+    ],
+    checkpoints: [{ id: 'cp1-1', x: 590, y: 556 }],
+    hints: [
+      {
+        id: 'step1',
+        x: 185,
+        y: 386,
+        title: 'STEP 1: LARGE FORM',
+        subtitle: 'Move [A/D] & Jump [Space] over obstacles',
+      },
+      {
+        id: 'step2',
+        x: 735,
+        y: 386,
+        title: 'STEP 2: TINY FORM',
+        subtitle: 'Press [E] to shrink & pass narrow tunnels',
+      },
     ],
     collectibles: [
-      { id: 'c1-1', x: 202, y: 436 },
-      { id: 'c1-2', x: 435, y: 538 },
-      { id: 'c1-3', x: 700, y: 286 },
+      { id: 'c1-1', x: 450, y: 454 },
+      { id: 'c1-2', x: 712, y: 536 },
+      { id: 'c1-3', x: 880, y: 446 },
     ],
-    portal: { x: 910, y: 518, radius: 22 },
+    portal: { x: 942, y: 518, radius: 22 },
   },
   {
     id: 2,
