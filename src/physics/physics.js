@@ -23,6 +23,28 @@ export function overlapsAABB(a, b) {
 }
 
 /**
+ * Checks whether a candidate AABB overlaps any solid collider or leaves world bounds.
+ */
+export function hasSolidOverlap(rect, colliders = [], bounds = { width: CANVAS_WIDTH, height: CANVAS_HEIGHT }) {
+  if (
+    rect.x < 0 ||
+    rect.x + rect.width > bounds.width ||
+    rect.y < 0 ||
+    rect.y + rect.height > bounds.height
+  ) {
+    return true;
+  }
+
+  for (const collider of colliders) {
+    if (overlapsAABB(rect, collider)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/**
  * Advances horizontal and vertical motion with separated-axis AABB platform
  * collision resolution and reliable ground detection.
  */
