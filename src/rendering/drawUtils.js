@@ -239,6 +239,57 @@ export function drawObstacle(
     ctx.fillStyle = stateColor;
     ctx.font = '700 9px "Segoe UI", system-ui, sans-serif';
     ctx.fillText(label || 'SW', x, y);
+  } else if (type === 'prism') {
+    drawGlowCircle(ctx, x, y, radius * 1.45, 'rgba(167, 139, 250, 0.22)');
+
+    // Diamond crystal body
+    ctx.fillStyle = 'rgba(30, 27, 75, 0.88)';
+    ctx.beginPath();
+    ctx.moveTo(x, y - radius);
+    ctx.lineTo(x + radius, y);
+    ctx.lineTo(x, y + radius);
+    ctx.lineTo(x - radius, y);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = '#a78bfa';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Direction arrow inside prism
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#e0e7ff';
+    ctx.font = '700 13px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(label || '→', x, y + 0.5);
+
+    if (reached) {
+      ctx.fillStyle = '#c4b5fd';
+      ctx.font = '700 9px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText('[F] ROTATE', x, y - radius - 10);
+    }
+  } else if (type === 'receiver') {
+    const color = unlocked ? PALETTE.accentEmerald : '#a78bfa';
+    drawGlowCircle(ctx, x, y, radius * 1.5, unlocked ? 'rgba(52, 211, 153, 0.28)' : 'rgba(167, 139, 250, 0.14)');
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.25;
+    ctx.stroke();
+
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, radius * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = color;
+    ctx.font = '700 8px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(unlocked ? 'LINKED' : label || 'RECV', x, y + radius + 11);
   } else {
       // Solid blocked energy gate
       ctx.fillStyle = `rgba(248, 113, 113, ${0.18 * pulse})`;
@@ -285,6 +336,31 @@ export function drawObstacle(
     ctx.fill();
     drawRoundedRect(ctx, x + width - 3, midY - 6, 6, 12, 2);
     ctx.fill();
+  } else if (type === 'timedBarrier') {
+    if (active) {
+      ctx.fillStyle = '#1e293b';
+      drawRoundedRect(ctx, x, y, width, height, 4);
+      ctx.fill();
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 1.75;
+      ctx.stroke();
+    } else if (warning) {
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.16)';
+      drawRoundedRect(ctx, x, y, width, height, 4);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.75)';
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else {
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+      ctx.setLineDash([3, 5]);
+      ctx.lineWidth = 1.25;
+      drawRoundedRect(ctx, x, y, width, height, 4);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
   } else if (type === 'timedLaser') {
     const midX = x + width / 2;
     const isVertical = height >= width;
@@ -577,6 +653,57 @@ export function drawGameObject(
     ctx.fillStyle = stateColor;
     ctx.font = '700 9px "Segoe UI", system-ui, sans-serif';
     ctx.fillText(label || 'SW', x, y);
+  } else if (type === 'prism') {
+    drawGlowCircle(ctx, x, y, radius * 1.45, 'rgba(167, 139, 250, 0.22)');
+
+    // Diamond crystal body
+    ctx.fillStyle = 'rgba(30, 27, 75, 0.88)';
+    ctx.beginPath();
+    ctx.moveTo(x, y - radius);
+    ctx.lineTo(x + radius, y);
+    ctx.lineTo(x, y + radius);
+    ctx.lineTo(x - radius, y);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = '#a78bfa';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Direction arrow inside prism
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#e0e7ff';
+    ctx.font = '700 13px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(label || '→', x, y + 0.5);
+
+    if (reached) {
+      ctx.fillStyle = '#c4b5fd';
+      ctx.font = '700 9px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText('[F] ROTATE', x, y - radius - 10);
+    }
+  } else if (type === 'receiver') {
+    const color = unlocked ? PALETTE.accentEmerald : '#a78bfa';
+    drawGlowCircle(ctx, x, y, radius * 1.5, unlocked ? 'rgba(52, 211, 153, 0.28)' : 'rgba(167, 139, 250, 0.14)');
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.25;
+    ctx.stroke();
+
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, radius * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = color;
+    ctx.font = '700 8px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(unlocked ? 'LINKED' : label || 'RECV', x, y + radius + 11);
   } else {
     ctx.fillStyle = '#1e293b';
     drawRoundedRect(ctx, x, y, width, height, 4);
