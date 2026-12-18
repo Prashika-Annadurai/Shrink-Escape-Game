@@ -87,7 +87,7 @@ function bootstrap() {
           height: CANVAS_HEIGHT,
           clampBottom: !activeLevel.allowFallOut,
         });
-        activeLevel.update(deltaTime, player);
+        activeLevel.update(deltaTime, player, input);
 
         if (activeLevel.portalReached && !stateManager.is(GAME_STATES.LEVEL_COMPLETE)) {
           stateManager.setState(GAME_STATES.LEVEL_COMPLETE);
@@ -124,6 +124,12 @@ function bootstrap() {
       onTargetsLocked: () => {
         sfx.playPortalComplete();
         renderer.triggerShake(3, 0.14);
+      },
+      onPrismRotate: () => {
+        sfx.playJump();
+      },
+      onReceiverActivate: () => {
+        sfx.playCheckpoint();
       },
       onRecover: (reason) => {
         if (reason === 'HAZARD HIT!') {

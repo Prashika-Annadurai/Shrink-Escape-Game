@@ -82,6 +82,9 @@ export class LevelCompleteScreen {
       ...(this.level.totalTargets > 0
         ? [['Dual Targets', breakdown.targetsScore > 0 ? `+${breakdown.targetsScore}` : '+0']]
         : []),
+      ...(this.level.totalReceivers > 0
+        ? [['Optical Receivers', breakdown.receiversScore > 0 ? `+${breakdown.receiversScore}` : '+0']]
+        : []),
       ['Time Bonus', `+${breakdown.timeBonus} (${breakdown.elapsedTime.toFixed(1)}s)`],
       ['Zero-Fall Bonus', breakdown.noFallBonus > 0 ? `+${breakdown.noFallBonus}` : '+0'],
     ];

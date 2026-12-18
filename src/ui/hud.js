@@ -82,9 +82,12 @@ export class GameHUD {
     const hasTargets = this.level.totalTargets > 0;
     const targetsLocked = this.level.areTargetsComplete;
     const activeTargets = this.level.activeTargetsCount;
+    const hasReceivers = this.level.totalReceivers > 0;
+    const receiversDone = this.level.areReceiversComplete;
+    const activeReceivers = this.level.activeReceiversCount;
     const unlocked = this.level.isPortalUnlocked;
 
-    const cardW = hasTargets ? 290 : 246;
+    const cardW = hasTargets || hasReceivers ? 300 : 246;
     const cardH = 50;
     const cardX = (CANVAS_WIDTH - cardW) / 2;
     const cardY = 14;
@@ -109,6 +112,10 @@ export class GameHUD {
       headerText = `CORES ${collected}/${total}  •  TARGETS ${activeTargets}/${this.level.totalTargets}`;
     } else if (hasTargets && targetsLocked) {
       headerText = `CORES ${collected}/${total}  •  TARGETS LOCKED`;
+    } else if (hasReceivers && !receiversDone) {
+      headerText = `CORES ${collected}/${total}  •  RECEIVERS ${activeReceivers}/${this.level.totalReceivers}`;
+    } else if (hasReceivers && receiversDone) {
+      headerText = `CORES ${collected}/${total}  •  RECEIVERS LINKED`;
     }
 
     ctx.fillText(headerText, CANVAS_WIDTH / 2, cardY + 16);
@@ -165,7 +172,8 @@ export class GameHUD {
 
     const score =
       this.level.collectedCount * 100 +
-      (this.level.totalTargets > 0 && this.level.areTargetsComplete ? 200 : 0);
+      (this.level.totalTargets > 0 && this.level.areTargetsComplete ? 200 : 0) +
+      (this.level.totalReceivers > 0 && this.level.areReceiversComplete ? 250 : 0);
     ctx.fillStyle = PALETTE.textPrimary;
     ctx.font = '600 12px "Segoe UI", system-ui, sans-serif';
     ctx.fillText(
@@ -176,12 +184,14 @@ export class GameHUD {
   }
 
   renderControlsFooter(ctx) {
+    const hasPrisms = this.level && this.level.prisms && this.level.prisms.length > 0;
+    const extra = hasPrisms ? '   •   [F] Rotate Prism' : '';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = 'rgba(226, 232, 240, 0.62)';
     ctx.font = '500 11px "Segoe UI", system-ui, sans-serif';
     ctx.fillText(
-      '[A / D] or [← / →] Move   •   [Space] Jump (hold for higher)   •   [E] Shrink / Grow   •   [R] Restart',
+      `[A / D] or [← / →] Move   •   [Space] Jump   •   [E] Shrink / Grow${extra}   •   [R] Restart`,
       CANVAS_WIDTH / 2,
       CANVAS_HEIGHT - 16
     );

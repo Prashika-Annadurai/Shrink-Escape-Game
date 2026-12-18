@@ -154,6 +154,7 @@ export const LEVEL_CONFIGS = Object.freeze([
     subtitle: 'Chamber 03 — Precision Shifting',
     accentColor: '#818cf8',
     scaleRange: { min: 0.25, max: 1.0 },
+    allowFallOut: true,
     theme: {
       id: 'prism',
       bgTop: '#0b091c',
@@ -163,27 +164,91 @@ export const LEVEL_CONFIGS = Object.freeze([
       glowSecondary: 'rgba(167, 139, 250, 0.11)',
       accentColor: '#818cf8',
     },
-    spawn: { x: 56, y: 212 },
+    spawn: { x: 46, y: 172 },
     platforms: [
-      { x: 0, y: 556, width: 1000, height: 44 },
-      { x: 30, y: 260, width: 150, height: 22 },
-      { x: 220, y: 340, width: 150, height: 22 },
-      { x: 410, y: 420, width: 210, height: 22 },
-      { x: 690, y: 468, width: 130, height: 22 },
-      { x: 820, y: 384, width: 150, height: 22 },
+      // Top-left emitter deck & Prism 1 deck
+      { x: 20, y: 220, width: 175, height: 22 },
+      { x: 245, y: 220, width: 130, height: 22 },
+      // Mid-left Prism 2 platform
+      { x: 240, y: 422, width: 150, height: 22 },
+      // Mid-chamber laser-guarded ledge (Core 2)
+      { x: 425, y: 306, width: 110, height: 20 },
+      // Lower floor separated by pit
+      { x: 0, y: 556, width: 355, height: 44 },
+      { x: 425, y: 556, width: 575, height: 44 },
+      // Vertical moving elevator to Prism 3
+      { x: 650, y: 472, width: 95, height: 20, moveAxis: 'y', moveRange: 44, moveSpeed: 1.5 },
+      // Mid-right Prism 3 platform & upper-right Core 3 ledge
+      { x: 700, y: 422, width: 145, height: 22 },
+      { x: 825, y: 298, width: 150, height: 22 },
     ],
     obstacles: [
-      { x: 430, y: 350, width: 18, height: 70, type: 'heightGate', allowedForm: 'tiny' },
-      { x: 470, y: 360, width: 130, height: 24, type: 'lowCeiling' },
-      { x: 430, y: 496, width: 150, height: 24, type: 'narrowTunnel' },
-      { x: 650, y: 474, width: 22, height: 82, type: 'wall' },
+      // Timed barrier between spawn deck and Prism 1
+      {
+        x: 215,
+        y: 150,
+        width: 16,
+        height: 70,
+        type: 'timedBarrier',
+        cycleDuration: 3.4,
+        activeStart: 0.0,
+        activeEnd: 1.5,
+        warningDuration: 0.5,
+      },
+      // Moving laser hazard across mid-chamber
+      {
+        x: 445,
+        y: 350,
+        width: 70,
+        height: 10,
+        type: 'timedLaser',
+        moveAxis: 'y',
+        moveRange: 38,
+        moveSpeed: 1.7,
+        cycleDuration: 100,
+        activeStart: 0,
+        activeEnd: 100,
+      },
+      // Lower narrow tunnel (Tiny passes for Core 1)
+      { x: 455, y: 496, width: 140, height: 24, type: 'narrowTunnel' },
+      // Height gate before Checkpoint 1
+      { x: 615, y: 486, width: 18, height: 70, type: 'heightGate', allowedForm: 'tiny' },
+      // Low ceiling guarding Core 3 on upper-right ledge
+      { x: 835, y: 238, width: 110, height: 22, type: 'lowCeiling' },
+    ],
+    emitters: [{ id: 'e3-1', x: 36, y: 196, dir: { x: 1, y: 0 }, color: '#a78bfa' }],
+    prisms: [
+      { id: 'p3-1', x: 310, y: 196, dirIndex: 0 },
+      { id: 'p3-2', x: 310, y: 398, dirIndex: 3 },
+      { id: 'p3-3', x: 740, y: 398, dirIndex: 1 },
+    ],
+    receivers: [
+      { id: 'r3-1', x: 560, y: 398, label: 'RECV-A' },
+      { id: 'r3-2', x: 740, y: 170, label: 'RECV-B' },
+    ],
+    checkpoints: [{ id: 'cp3-1', x: 660, y: 556 }],
+    hints: [
+      {
+        id: 'optics',
+        x: 310,
+        y: 112,
+        title: 'OPTICAL PRISM PUZZLE',
+        subtitle: 'Stand near a prism & press [F] to rotate beam',
+      },
+      {
+        id: 'receivers',
+        x: 740,
+        y: 112,
+        title: 'ACTIVATE BOTH RECEIVERS',
+        subtitle: 'Route beam to RECV-A & RECV-B + collect 3 cores',
+      },
     ],
     collectibles: [
-      { id: 'c3-1', x: 535, y: 402 },
-      { id: 'c3-2', x: 505, y: 538 },
-      { id: 'c3-3', x: 755, y: 436 },
+      { id: 'c3-1', x: 525, y: 538 },
+      { id: 'c3-2', x: 480, y: 274 },
+      { id: 'c3-3', x: 895, y: 276 },
     ],
-    portal: { x: 905, y: 346, radius: 22 },
+    portal: { x: 920, y: 518, radius: 22 },
   },
   {
     id: 4,
