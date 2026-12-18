@@ -78,7 +78,7 @@ export function stepPlatformerPhysics(
   entity,
   colliders,
   deltaTime,
-  bounds = { width: CANVAS_WIDTH, height: CANVAS_HEIGHT }
+  bounds = { width: CANVAS_WIDTH, height: CANVAS_HEIGHT, clampBottom: true }
 ) {
   entity.wasGrounded = entity.isGrounded;
   entity.isGrounded = false;
@@ -137,7 +137,7 @@ export function stepPlatformerPhysics(
     if (entity.y < 0) {
       entity.y = 0;
       if (entity.vy < 0) entity.vy = 0;
-    } else if (entity.y + entity.height >= bounds.height) {
+    } else if (bounds.clampBottom !== false && entity.y + entity.height >= bounds.height) {
       entity.y = bounds.height - entity.height;
       entity.vy = 0;
       entity.isGrounded = true;

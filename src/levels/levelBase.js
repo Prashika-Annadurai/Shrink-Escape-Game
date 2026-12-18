@@ -1,10 +1,10 @@
-import { RENDER_LAYERS } from '../core/constants.js';
+import { CANVAS_HEIGHT, RENDER_LAYERS } from '../core/constants.js';
 import { isColliderSolidForForm, overlapsCircleAABB } from '../physics/physics.js';
-import { drawGameObject, drawObstacle, drawPlatform } from '../rendering/drawUtils.js';
+import { drawGameObject, drawHintBadge, drawObstacle, drawPlatform } from '../rendering/drawUtils.js';
 
 /**
  * Base contract for all playable levels in SHRINK ESCAPE.
- * Provides modular, layer-based rendering and form-dependent collision/object hooks.
+ * Provides modular, layer-based rendering, checkpoints, fall recovery, and object hooks.
  */
 export class LevelBase {
   constructor(config) {
@@ -19,16 +19,21 @@ export class LevelBase {
     this.scaleRange = config.scaleRange ?? { min: 0.25, max: 1.0 };
     this.theme = config.theme ?? null;
     this.spawn = config.spawn ? { ...config.spawn } : { x: 56, y: 508 };
+    this.allowFallOut = Boolean(config.allowFallOut);
 
     this.config = config;
     this.platforms = [];
     this.obstacles = [];
     this.objects = [];
     this.collectibles = [];
+    this.checkpoints = [];
+    this.hints = [];
     this.portal = null;
 
+    this.activeSpawn = { x: this.spawn.x, bottomY: this.spawn.y + 48 };
     this.collectedCount = 0;
     this.portalReached = false;
+    this.recoveryCount = 0;
     this.playerForm = 'large';
     this.initialized = false;
   }
@@ -45,12 +50,23 @@ export class LevelBase {
           type: 'collectible',
         }))
       : [];
+    this.checkpoints = this.config.checkpoints
+      ? this.config.checkpoints.map((cp) => ({
+          radius: 20,
+          activated: false,
+          ...cp,
+          type: 'checkpoint',
+        }))
+      : [];
+    this.hints = this.config.hints ? this.config.hints.map((h) => ({ ...h })) : [];
     this.portal = this.config.portal
       ? { radius: 22, ...this.config.portal, type: 'portal' }
       : null;
 
+    this.activeSpawn = { x: this.spawn.x, bottomY: this.spawn.y + 48 };
     this.collectedCount = 0;
     this.portalReached = false;
+    this.recoveryCount = 0;
     this.initialized = true;
   }
 
@@ -72,12 +88,40 @@ export class LevelBase {
     return [...this.platforms, ...activeObstacles];
   }
 
+  recoverPlayer(player) {
+    player.x = this.activeSpawn.x;
+    player.y = this.activeSpawn.bottomY - player.height;
+    player.vx = 0;
+    player.vy = 0;
+    player.isGrounded = false;
+    player.isJumping = false;
+    this.recoveryCount += 1;
+
+    if (typeof player.spawnTransformEffects === 'function') {
+      player.spawnTransformEffects(this.accentColor);
+    }
+  }
+
   update(_deltaTime, player) {
     if (!player) {
       return;
     }
 
     this.playerForm = player.form;
+
+    if (this.allowFallOut && player.y > CANVAS_HEIGHT + 20) {
+      this.recoverPlayer(player);
+    }
+
+    for (const cp of this.checkpoints) {
+      if (!cp.activated && overlapsCircleAABB({ x: cp.x, y: cp.y - 16, radius: cp.radius }, player)) {
+        cp.activated = true;
+        this.activeSpawn = {
+          x: cp.x - player.width / 2,
+          bottomY: cp.y,
+        };
+      }
+    }
 
     for (const item of this.collectibles) {
       if (!item.collected && overlapsCircleAABB(item, player)) {
@@ -139,6 +183,18 @@ export class LevelBase {
     ctx.textAlign = 'center';
     ctx.fillText('START', padX, padY - 8);
     ctx.restore();
+
+    for (const hint of this.hints) {
+      drawHintBadge(ctx, { accentColor: this.accentColor, ...hint });
+    }
+
+    for (const cp of this.checkpoints) {
+      drawGameObject(ctx, {
+        phase: elapsedTime,
+        unlocked: cp.activated,
+        ...cp,
+      });
+    }
 
     for (const obj of this.objects) {
       drawGameObject(ctx, { accentColor: this.accentColor, phase: elapsedTime, ...obj });

@@ -221,7 +221,7 @@ export class Player {
     }
   }
 
-  update(deltaTime, input, colliders = []) {
+  update(deltaTime, input, colliders = [], bounds = undefined) {
     if (input.consumeTransformPress()) {
       this.tryTransform(colliders);
     }
@@ -276,7 +276,7 @@ export class Player {
     this.vy = Math.min(this.vy + p.gravity * deltaTime, p.maxFallSpeed);
 
     // 6. Separated-axis collision resolution & ground detection
-    stepPlatformerPhysics(this, colliders, deltaTime);
+    stepPlatformerPhysics(this, colliders, deltaTime, bounds);
 
     if (this.justLanded) {
       this.landTimer = p.landAnimDuration;
