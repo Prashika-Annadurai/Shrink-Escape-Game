@@ -290,6 +290,41 @@ export function drawObstacle(
     ctx.fillStyle = color;
     ctx.font = '700 8px "Segoe UI", system-ui, sans-serif';
     ctx.fillText(unlocked ? 'LINKED' : label || 'RECV', x, y + radius + 11);
+  } else if (type === 'circuitSwitch') {
+    const color = unlocked ? PALETTE.accentEmerald : reached ? '#fbbf24' : '#38bdf8';
+    drawGlowCircle(ctx, x, y, radius * 1.4, unlocked ? 'rgba(52, 211, 153, 0.26)' : 'rgba(56, 189, 248, 0.16)');
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+    drawRoundedRect(ctx, x - radius, y - radius, radius * 2, radius * 2, 5);
+    ctx.fill();
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = color;
+    ctx.font = '700 11px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(label || '1', x, y);
+  } else if (type === 'powerNode') {
+    const color = unlocked ? PALETTE.accentEmerald : '#64748b';
+    drawGlowCircle(ctx, x, y, radius * 1.55, unlocked ? 'rgba(52, 211, 153, 0.30)' : 'rgba(100, 116, 139, 0.12)');
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.25;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = color;
+    ctx.font = '700 8px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(unlocked ? 'ON' : label || 'NODE', x, y);
   } else {
       // Solid blocked energy gate
       ctx.fillStyle = `rgba(248, 113, 113, ${0.18 * pulse})`;
@@ -336,6 +371,40 @@ export function drawObstacle(
     ctx.fill();
     drawRoundedRect(ctx, x + width - 3, midY - 6, 6, 12, 2);
     ctx.fill();
+  } else if (type === 'electricBarrier') {
+    const midX = x + width / 2;
+    if (active) {
+      const pulse = 0.7 + 0.3 * Math.sin(phase * 18);
+      ctx.fillStyle = `rgba(56, 189, 248, ${0.18 * pulse})`;
+      drawRoundedRect(ctx, x, y, width, height, 4);
+      ctx.fill();
+
+      ctx.strokeStyle = `rgba(125, 211, 252, ${0.9 * pulse})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      const segs = 6;
+      for (let i = 0; i <= segs; i += 1) {
+        const sy = y + (height * i) / segs;
+        const jitter = i === 0 || i === segs ? 0 : Math.sin(phase * 28 + i * 2.1) * 4;
+        if (i === 0) ctx.moveTo(midX + jitter, sy);
+        else ctx.lineTo(midX + jitter, sy);
+      }
+      ctx.stroke();
+    } else if (warning) {
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 2;
+      drawRoundedRect(ctx, x, y, width, height, 4);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else {
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
+      ctx.setLineDash([3, 6]);
+      ctx.lineWidth = 1;
+      drawRoundedRect(ctx, x, y, width, height, 4);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
   } else if (type === 'timedBarrier') {
     if (active) {
       ctx.fillStyle = '#1e293b';
@@ -704,6 +773,41 @@ export function drawGameObject(
     ctx.fillStyle = color;
     ctx.font = '700 8px "Segoe UI", system-ui, sans-serif';
     ctx.fillText(unlocked ? 'LINKED' : label || 'RECV', x, y + radius + 11);
+  } else if (type === 'circuitSwitch') {
+    const color = unlocked ? PALETTE.accentEmerald : reached ? '#fbbf24' : '#38bdf8';
+    drawGlowCircle(ctx, x, y, radius * 1.4, unlocked ? 'rgba(52, 211, 153, 0.26)' : 'rgba(56, 189, 248, 0.16)');
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+    drawRoundedRect(ctx, x - radius, y - radius, radius * 2, radius * 2, 5);
+    ctx.fill();
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = color;
+    ctx.font = '700 11px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(label || '1', x, y);
+  } else if (type === 'powerNode') {
+    const color = unlocked ? PALETTE.accentEmerald : '#64748b';
+    drawGlowCircle(ctx, x, y, radius * 1.55, unlocked ? 'rgba(52, 211, 153, 0.30)' : 'rgba(100, 116, 139, 0.12)');
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.25;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = color;
+    ctx.font = '700 8px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(unlocked ? 'ON' : label || 'NODE', x, y);
   } else {
     ctx.fillStyle = '#1e293b';
     drawRoundedRect(ctx, x, y, width, height, 4);

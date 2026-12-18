@@ -1,9 +1,10 @@
 import { CANVAS_HEIGHT, PALETTE, RENDER_LAYERS } from '../core/constants.js';
 import { isColliderSolidForForm, overlapsAABB, overlapsCircleAABB } from '../physics/physics.js';
 import { drawGameObject, drawHintBadge, drawObstacle, drawPlatform } from '../rendering/drawUtils.js';
+import { activateCircuitSwitch, getNextExpectedOrder, renderConductors } from './circuits.js';
 import { OPTICAL_DIRECTIONS, traceOpticalBeams } from './optics.js';
 
-const HAZARD_TYPES = new Set(['ventBlade', 'timedLaser', 'hazard']);
+const HAZARD_TYPES = new Set(['ventBlade', 'timedLaser', 'electricBarrier', 'hazard']);
 
 /**
  * Base contract for all playable levels in SHRINK ESCAPE.
@@ -35,6 +36,9 @@ export class LevelBase {
     this.prisms = [];
     this.receivers = [];
     this.beamSegments = [];
+    this.circuitSwitches = [];
+    this.conductors = [];
+    this.powerNodes = [];
     this.checkpoints = [];
     this.hints = [];
     this.effects = [];
@@ -72,7 +76,10 @@ export class LevelBase {
           ...o,
           baseX: o.x,
           baseY: o.y,
-          active: o.type !== 'timedLaser' && o.type !== 'timedBarrier',
+          active:
+            o.type !== 'timedLaser' &&
+            o.type !== 'timedBarrier' &&
+            o.type !== 'electricBarrier',
           warning: false,
         }))
       : [];
@@ -113,6 +120,26 @@ export class LevelBase {
         }))
       : [];
     this.beamSegments = [];
+    this.circuitSwitches = this.config.circuitSwitches
+      ? this.config.circuitSwitches.map((sw) => ({
+          radius: 14,
+          activated: false,
+          errorCooldown: 0,
+          ...sw,
+          type: 'circuitSwitch',
+        }))
+      : [];
+    this.conductors = this.config.conductors
+      ? this.config.conductors.map((c) => ({ powered: false, ...c }))
+      : [];
+    this.powerNodes = this.config.powerNodes
+      ? this.config.powerNodes.map((n) => ({
+          radius: 16,
+          powered: false,
+          ...n,
+          type: 'powerNode',
+        }))
+      : [];
     this.checkpoints = this.config.checkpoints
       ? this.config.checkpoints.map((cp) => ({
           radius: 20,
@@ -167,11 +194,24 @@ export class LevelBase {
     return this.receivers.length === 0 || this.receivers.every((r) => r.activated);
   }
 
+  get totalNodes() {
+    return this.powerNodes.length;
+  }
+
+  get poweredNodesCount() {
+    return this.powerNodes.filter((n) => n.powered).length;
+  }
+
+  get areNodesComplete() {
+    return this.powerNodes.length === 0 || this.powerNodes.every((n) => n.powered);
+  }
+
   get isPortalUnlocked() {
     return (
       this.collectedCount >= this.totalCollectibles &&
       this.areTargetsComplete &&
-      this.areReceiversComplete
+      this.areReceiversComplete &&
+      this.areNodesComplete
     );
   }
 
@@ -179,15 +219,17 @@ export class LevelBase {
     const coresScore = this.collectedCount * 100;
     const targetsScore = this.totalTargets > 0 && this.targetsLocked ? 200 : 0;
     const receiversScore = this.totalReceivers > 0 && this.areReceiversComplete ? 250 : 0;
+    const nodesScore = this.totalNodes > 0 && this.areNodesComplete ? 250 : 0;
     const timeBonus = Math.max(0, Math.round(450 - this.elapsedTime * 8));
     const noFallBonus = this.recoveryCount === 0 ? 150 : 0;
     return {
       coresScore,
       targetsScore,
       receiversScore,
+      nodesScore,
       timeBonus,
       noFallBonus,
-      total: coresScore + targetsScore + receiversScore + timeBonus + noFallBonus,
+      total: coresScore + targetsScore + receiversScore + nodesScore + timeBonus + noFallBonus,
       elapsedTime: this.elapsedTime,
     };
   }
@@ -354,7 +396,11 @@ export class LevelBase {
         }
       }
 
-      if (obs.type === 'timedLaser' || obs.type === 'timedBarrier') {
+      if (
+        obs.type === 'timedLaser' ||
+        obs.type === 'timedBarrier' ||
+        obs.type === 'electricBarrier'
+      ) {
         const cycle = obs.cycleDuration ?? 3.2;
         const activeStart = obs.activeStart ?? 1.6;
         const activeEnd = obs.activeEnd ?? 2.8;
@@ -442,6 +488,31 @@ export class LevelBase {
         this.nearbyPrismId = nearest.id;
         if (input && typeof input.consumeInteractPress === 'function' && input.consumeInteractPress()) {
           this.rotatePrism(nearest);
+        }
+      }
+    }
+
+    for (const sw of this.circuitSwitches) {
+      if (sw.errorCooldown > 0) {
+        sw.errorCooldown = Math.max(0, sw.errorCooldown - deltaTime);
+      }
+      if (!sw.activated && overlapsCircleAABB(sw, player)) {
+        const res = activateCircuitSwitch(
+          this.circuitSwitches,
+          sw,
+          this.powerNodes,
+          this.conductors
+        );
+        if (res.status === 'activated') {
+          this.spawnBurstFeedback(sw.x, sw.y, PALETTE.accentEmerald, `CIRCUIT #${sw.sequenceOrder} ON!`);
+          this.callbacks.onCircuitSwitch?.(sw);
+          if (this.areNodesComplete) {
+            this.callbacks.onAllNodesPowered?.();
+          }
+        } else if (res.status === 'out_of_order' && sw.errorCooldown <= 0) {
+          sw.errorCooldown = 0.85;
+          this.spawnBurstFeedback(sw.x, sw.y, '#f87171', `ACTIVATE #${res.expectedOrder} FIRST!`);
+          this.callbacks.onCircuitError?.(sw, res.expectedOrder);
         }
       }
     }
@@ -609,6 +680,7 @@ export class LevelBase {
   }
 
   renderObjects(ctx, elapsedTime = 0) {
+    renderConductors(ctx, this.conductors, elapsedTime);
     this.renderOpticalBeams(ctx);
 
     ctx.save();
@@ -629,6 +701,31 @@ export class LevelBase {
 
     for (const hint of this.hints) {
       drawHintBadge(ctx, { accentColor: this.accentColor, ...hint });
+    }
+
+    for (const sw of this.circuitSwitches) {
+      if (sw.errorCooldown > 0) {
+        sw.errorCooldown = Math.max(0, sw.errorCooldown - deltaTime);
+      }
+      if (!sw.activated && overlapsCircleAABB(sw, player)) {
+        const res = activateCircuitSwitch(
+          this.circuitSwitches,
+          sw,
+          this.powerNodes,
+          this.conductors
+        );
+        if (res.status === 'activated') {
+          this.spawnBurstFeedback(sw.x, sw.y, PALETTE.accentEmerald, `CIRCUIT #${sw.sequenceOrder} ON!`);
+          this.callbacks.onCircuitSwitch?.(sw);
+          if (this.areNodesComplete) {
+            this.callbacks.onAllNodesPowered?.();
+          }
+        } else if (res.status === 'out_of_order' && sw.errorCooldown <= 0) {
+          sw.errorCooldown = 0.85;
+          this.spawnBurstFeedback(sw.x, sw.y, '#f87171', `ACTIVATE #${res.expectedOrder} FIRST!`);
+          this.callbacks.onCircuitError?.(sw, res.expectedOrder);
+        }
+      }
     }
 
     for (const cp of this.checkpoints) {
@@ -663,6 +760,24 @@ export class LevelBase {
         phase: elapsedTime,
         unlocked: receiver.activated,
         ...receiver,
+      });
+    }
+
+    const expectedSeq = getNextExpectedOrder(this.circuitSwitches);
+    for (const sw of this.circuitSwitches) {
+      drawGameObject(ctx, {
+        phase: elapsedTime,
+        unlocked: sw.activated,
+        reached: sw.sequenceOrder === expectedSeq,
+        ...sw,
+      });
+    }
+
+    for (const node of this.powerNodes) {
+      drawGameObject(ctx, {
+        phase: elapsedTime,
+        unlocked: node.powered,
+        ...node,
       });
     }
 
