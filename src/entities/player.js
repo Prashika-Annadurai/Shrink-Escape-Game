@@ -94,14 +94,19 @@ export class Player {
     this.scaleX = 1;
     this.scaleY = 1;
 
-    // Transformation visual state
+    // Transformation visual state & callbacks
     this.transformVisualScale = 1;
     this.transformFlashTimer = 0;
     this.blockedTimer = 0;
     this.particles = [];
     this.shockwaves = [];
+    this.callbacks = {};
 
     this.physics = { ...spec.physics };
+  }
+
+  setCallbacks(callbacks = {}) {
+    this.callbacks = callbacks;
   }
 
   get accentColor() {
@@ -149,6 +154,7 @@ export class Player {
       if (!foundClear) {
         this.blockedTimer = 0.35;
         this.spawnBlockedSparks();
+        this.callbacks.onBlocked?.();
         return false;
       }
     }
@@ -167,6 +173,7 @@ export class Player {
     this.blockedTimer = 0;
 
     this.spawnTransformEffects(nextSpec.accentColor);
+    this.callbacks.onTransform?.(this.form);
     return true;
   }
 
@@ -264,6 +271,7 @@ export class Player {
       this.landTimer = 0;
       this.scaleX = 0.86;
       this.scaleY = 1.16;
+      this.callbacks.onJump?.();
     }
 
     // 4. Variable jump height

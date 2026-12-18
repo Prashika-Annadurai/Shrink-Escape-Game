@@ -15,6 +15,8 @@ export class InputManager {
     this.heldKeys = new Set();
     this.jumpQueued = false;
     this.transformQueued = false;
+    this.restartQueued = false;
+    this.confirmQueued = false;
 
     this.handleKeyDown = this.handleKeyDown.bind(this);
     this.handleKeyUp = this.handleKeyUp.bind(this);
@@ -41,6 +43,12 @@ export class InputManager {
     if (event.code === 'KeyE' && !wasHeld) {
       this.transformQueued = true;
     }
+    if (event.code === 'KeyR' && !wasHeld) {
+      this.restartQueued = true;
+    }
+    if (event.code === 'Enter' && !wasHeld) {
+      this.confirmQueued = true;
+    }
   }
 
   handleKeyUp(event) {
@@ -51,6 +59,8 @@ export class InputManager {
     this.heldKeys.clear();
     this.jumpQueued = false;
     this.transformQueued = false;
+    this.restartQueued = false;
+    this.confirmQueued = false;
   }
 
   getHorizontalAxis() {
@@ -72,6 +82,18 @@ export class InputManager {
   consumeTransformPress() {
     const queued = this.transformQueued;
     this.transformQueued = false;
+    return queued;
+  }
+
+  consumeRestartPress() {
+    const queued = this.restartQueued;
+    this.restartQueued = false;
+    return queued;
+  }
+
+  consumeConfirmPress() {
+    const queued = this.confirmQueued;
+    this.confirmQueued = false;
     return queued;
   }
 
