@@ -45,6 +45,7 @@ export function drawPlatform(
     fillColor = '#162235',
     borderColor = 'rgba(148, 163, 184, 0.28)',
     radius = 6,
+    phase = 0,
   }
 ) {
   ctx.save();
@@ -67,10 +68,16 @@ export function drawPlatform(
   ctx.lineWidth = 1;
   ctx.stroke();
 
-  // Top energy/trim strip
+  // Top energy/trim strip with subtle animated shimmer
   ctx.fillStyle = accentColor;
   drawRoundedRect(ctx, x + 2, y + 1.5, Math.max(width - 4, 0), Math.min(3, height * 0.25), 2);
   ctx.fill();
+
+  if (width >= 60) {
+    const shimmerX = x + 6 + ((phase * 55) % Math.max(width - 28, 12));
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+    ctx.fillRect(shimmerX, y + 1.5, 16, 2);
+  }
 
   // Subtle corner rivets on wider platforms
   if (width >= 48 && height >= 16) {
@@ -316,11 +323,19 @@ export function drawGameObject(
     ctx.arc(x, y, radius * pulse, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.strokeStyle = unlocked ? 'rgba(224, 242, 254, 0.8)' : 'rgba(148, 163, 184, 0.45)';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = unlocked ? 'rgba(224, 242, 254, 0.85)' : 'rgba(148, 163, 184, 0.45)';
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.arc(x, y, radius * 0.62, phase, phase + Math.PI * 1.4);
+    ctx.arc(x, y, radius * 0.68, phase * 1.4, phase * 1.4 + Math.PI * 1.35);
     ctx.stroke();
+
+    if (unlocked) {
+      ctx.strokeStyle = portalColor;
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.arc(x, y, radius * 0.42, -phase * 2, -phase * 2 + Math.PI * 1.1);
+      ctx.stroke();
+    }
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -351,16 +366,30 @@ export function drawGameObject(
     ctx.lineTo(cx + 8 - offset, cy + 4);
     ctx.stroke();
   } else if (type === 'collectible') {
-    const bobY = y + Math.sin(phase * 3) * 3;
-    drawGlowCircle(ctx, x, bobY, radius * 1.4, 'rgba(129, 140, 248, 0.22)');
+    const bobY = y + Math.sin(phase * 3.2) * 3.5;
+    const pulse = 1 + Math.sin(phase * 4) * 0.08;
+    drawGlowCircle(ctx, x, bobY, radius * 1.6 * pulse, 'rgba(129, 140, 248, 0.28)');
 
     ctx.fillStyle = accentColor;
     ctx.beginPath();
-    ctx.moveTo(x, bobY - radius * 0.7);
-    ctx.lineTo(x + radius * 0.6, bobY);
-    ctx.lineTo(x, bobY + radius * 0.7);
-    ctx.lineTo(x - radius * 0.6, bobY);
+    ctx.moveTo(x, bobY - radius * 0.72 * pulse);
+    ctx.lineTo(x + radius * 0.62 * pulse, bobY);
+    ctx.lineTo(x, bobY + radius * 0.72 * pulse);
+    ctx.lineTo(x - radius * 0.62 * pulse, bobY);
     ctx.closePath();
+    ctx.fill();
+
+    // Inner bright facet + orbiting micro-sparkle
+    ctx.fillStyle = 'rgba(224, 231, 255, 0.8)';
+    ctx.beginPath();
+    ctx.arc(x, bobY, radius * 0.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    const orbX = x + Math.cos(phase * 3.5) * (radius * 0.95);
+    const orbY = bobY + Math.sin(phase * 3.5) * (radius * 0.45);
+    ctx.fillStyle = '#c7d2fe';
+    ctx.beginPath();
+    ctx.arc(orbX, orbY, 1.8, 0, Math.PI * 2);
     ctx.fill();
   } else if (type === 'checkpoint') {
     const activeColor = unlocked ? PALETTE.accentEmerald : '#64748b';

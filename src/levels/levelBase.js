@@ -1,10 +1,10 @@
-import { CANVAS_HEIGHT, RENDER_LAYERS } from '../core/constants.js';
+import { CANVAS_HEIGHT, PALETTE, RENDER_LAYERS } from '../core/constants.js';
 import { isColliderSolidForForm, overlapsCircleAABB } from '../physics/physics.js';
 import { drawGameObject, drawHintBadge, drawObstacle, drawPlatform } from '../rendering/drawUtils.js';
 
 /**
  * Base contract for all playable levels in SHRINK ESCAPE.
- * Provides modular, layer-based rendering, checkpoints, fall recovery, and object hooks.
+ * Provides layered rendering, checkpoints, fall recovery, particle feedback, and scoring.
  */
 export class LevelBase {
   constructor(config) {
@@ -28,14 +28,22 @@ export class LevelBase {
     this.collectibles = [];
     this.checkpoints = [];
     this.hints = [];
+    this.effects = [];
     this.portal = null;
 
     this.activeSpawn = { x: this.spawn.x, bottomY: this.spawn.y + 48 };
     this.collectedCount = 0;
     this.portalReached = false;
     this.recoveryCount = 0;
+    this.elapsedTime = 0;
     this.playerForm = 'large';
     this.initialized = false;
+
+    this.callbacks = {};
+  }
+
+  setCallbacks(callbacks = {}) {
+    this.callbacks = callbacks;
   }
 
   init() {
@@ -59,6 +67,7 @@ export class LevelBase {
         }))
       : [];
     this.hints = this.config.hints ? this.config.hints.map((h) => ({ ...h })) : [];
+    this.effects = [];
     this.portal = this.config.portal
       ? { radius: 22, ...this.config.portal, type: 'portal' }
       : null;
@@ -67,6 +76,7 @@ export class LevelBase {
     this.collectedCount = 0;
     this.portalReached = false;
     this.recoveryCount = 0;
+    this.elapsedTime = 0;
     this.initialized = true;
   }
 
@@ -78,14 +88,66 @@ export class LevelBase {
     return this.collectedCount >= this.totalCollectibles;
   }
 
-  /**
-   * Returns all solid colliders active for the given player form.
-   */
+  getScoreBreakdown() {
+    const coresScore = this.collectedCount * 100;
+    const timeBonus = Math.max(0, Math.round(450 - this.elapsedTime * 8));
+    const noFallBonus = this.recoveryCount === 0 ? 150 : 0;
+    return {
+      coresScore,
+      timeBonus,
+      noFallBonus,
+      total: coresScore + timeBonus + noFallBonus,
+      elapsedTime: this.elapsedTime,
+    };
+  }
+
   getSolidCollidersForForm(form) {
     const activeObstacles = this.obstacles.filter((obstacle) =>
       isColliderSolidForForm(obstacle, form)
     );
     return [...this.platforms, ...activeObstacles];
+  }
+
+  spawnBurstFeedback(x, y, color, label) {
+    this.effects.push({
+      kind: 'ring',
+      x,
+      y,
+      radius: 6,
+      maxRadius: 34,
+      life: 0,
+      duration: 0.35,
+      color,
+    });
+
+    for (let i = 0; i < 12; i += 1) {
+      const angle = (Math.PI * 2 * i) / 12;
+      const speed = 55 + (i % 3) * 28;
+      this.effects.push({
+        kind: 'particle',
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 20,
+        radius: 2.2,
+        life: 0,
+        duration: 0.42,
+        color,
+      });
+    }
+
+    if (label) {
+      this.effects.push({
+        kind: 'text',
+        x,
+        y: y - 10,
+        vy: -36,
+        label,
+        life: 0,
+        duration: 0.85,
+        color,
+      });
+    }
   }
 
   recoverPlayer(player) {
@@ -100,9 +162,31 @@ export class LevelBase {
     if (typeof player.spawnTransformEffects === 'function') {
       player.spawnTransformEffects(this.accentColor);
     }
+    this.spawnBurstFeedback(player.x + player.width / 2, player.y + player.height / 2, this.accentColor, 'RECOVERED');
+    this.callbacks.onRecover?.();
   }
 
-  update(_deltaTime, player) {
+  update(deltaTime, player) {
+    if (!this.portalReached) {
+      this.elapsedTime += deltaTime;
+    }
+
+    // Update active visual feedback effects
+    for (let i = this.effects.length - 1; i >= 0; i -= 1) {
+      const fx = this.effects[i];
+      fx.life += deltaTime;
+      if (fx.life >= fx.duration) {
+        this.effects.splice(i, 1);
+        continue;
+      }
+      if (fx.kind === 'particle') {
+        fx.x += fx.vx * deltaTime;
+        fx.y += fx.vy * deltaTime;
+      } else if (fx.kind === 'text') {
+        fx.y += fx.vy * deltaTime;
+      }
+    }
+
     if (!player) {
       return;
     }
@@ -120,6 +204,8 @@ export class LevelBase {
           x: cp.x - player.width / 2,
           bottomY: cp.y,
         };
+        this.spawnBurstFeedback(cp.x, cp.y - 24, PALETTE.accentEmerald, 'CHECKPOINT SAVED!');
+        this.callbacks.onCheckpoint?.(cp);
       }
     }
 
@@ -127,20 +213,26 @@ export class LevelBase {
       if (!item.collected && overlapsCircleAABB(item, player)) {
         item.collected = true;
         this.collectedCount += 1;
+        this.spawnBurstFeedback(item.x, item.y, '#a5b4fc', '+100 CORE');
+        this.callbacks.onCollect?.(item);
       }
     }
 
-    if (this.portal && this.isPortalUnlocked && overlapsCircleAABB(this.portal, player)) {
+    if (
+      this.portal &&
+      !this.portalReached &&
+      this.isPortalUnlocked &&
+      overlapsCircleAABB(this.portal, player)
+    ) {
       this.portalReached = true;
+      this.spawnBurstFeedback(this.portal.x, this.portal.y, PALETTE.accentEmerald, 'CHAMBER CLEAR!');
+      this.callbacks.onPortalComplete?.();
     }
   }
 
-  /**
-   * Registers this level's layered renderables into a RenderScene.
-   */
   mountToScene(scene) {
     scene.add(RENDER_LAYERS.PLATFORMS, {
-      render: (ctx) => this.renderPlatforms(ctx),
+      render: (ctx, info) => this.renderPlatforms(ctx, info?.elapsedTime ?? 0),
     });
     scene.add(RENDER_LAYERS.OBSTACLES, {
       render: (ctx, info) => this.renderObstacles(ctx, info?.elapsedTime ?? 0),
@@ -150,9 +242,9 @@ export class LevelBase {
     });
   }
 
-  renderPlatforms(ctx) {
+  renderPlatforms(ctx, elapsedTime = 0) {
     for (const platform of this.platforms) {
-      drawPlatform(ctx, { accentColor: this.accentColor, ...platform });
+      drawPlatform(ctx, { accentColor: this.accentColor, phase: elapsedTime, ...platform });
     }
   }
 
@@ -217,10 +309,42 @@ export class LevelBase {
         ...this.portal,
       });
     }
+
+    this.renderEffects(ctx);
+  }
+
+  renderEffects(ctx) {
+    ctx.save();
+    for (const fx of this.effects) {
+      const progress = fx.life / fx.duration;
+      const alpha = Math.max(0, 1 - progress);
+      ctx.globalAlpha = alpha;
+
+      if (fx.kind === 'ring') {
+        const r = fx.radius + (fx.maxRadius - fx.radius) * progress;
+        ctx.strokeStyle = fx.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(fx.x, fx.y, r, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (fx.kind === 'particle') {
+        ctx.fillStyle = fx.color;
+        ctx.beginPath();
+        ctx.arc(fx.x, fx.y, fx.radius, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (fx.kind === 'text') {
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = fx.color;
+        ctx.font = '700 11px "Segoe UI", system-ui, sans-serif';
+        ctx.fillText(fx.label, fx.x, fx.y);
+      }
+    }
+    ctx.restore();
   }
 
   render(ctx, elapsedTime = 0) {
-    this.renderPlatforms(ctx);
+    this.renderPlatforms(ctx, elapsedTime);
     this.renderObstacles(ctx, elapsedTime);
     this.renderObjects(ctx, elapsedTime);
   }
