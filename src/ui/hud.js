@@ -85,9 +85,12 @@ export class GameHUD {
     const hasReceivers = this.level.totalReceivers > 0;
     const receiversDone = this.level.areReceiversComplete;
     const activeReceivers = this.level.activeReceiversCount;
+    const hasNodes = this.level.totalNodes > 0;
+    const nodesDone = this.level.areNodesComplete;
+    const poweredNodes = this.level.poweredNodesCount;
     const unlocked = this.level.isPortalUnlocked;
 
-    const cardW = hasTargets || hasReceivers ? 300 : 246;
+    const cardW = hasTargets || hasReceivers || hasNodes ? 300 : 246;
     const cardH = 50;
     const cardX = (CANVAS_WIDTH - cardW) / 2;
     const cardY = 14;
@@ -116,6 +119,10 @@ export class GameHUD {
       headerText = `CORES ${collected}/${total}  •  RECEIVERS ${activeReceivers}/${this.level.totalReceivers}`;
     } else if (hasReceivers && receiversDone) {
       headerText = `CORES ${collected}/${total}  •  RECEIVERS LINKED`;
+    } else if (hasNodes && !nodesDone) {
+      headerText = `CORES ${collected}/${total}  •  NODES ${poweredNodes}/${this.level.totalNodes}`;
+    } else if (hasNodes && nodesDone) {
+      headerText = `CORES ${collected}/${total}  •  CIRCUIT POWERED`;
     }
 
     ctx.fillText(headerText, CANVAS_WIDTH / 2, cardY + 16);
@@ -173,7 +180,8 @@ export class GameHUD {
     const score =
       this.level.collectedCount * 100 +
       (this.level.totalTargets > 0 && this.level.areTargetsComplete ? 200 : 0) +
-      (this.level.totalReceivers > 0 && this.level.areReceiversComplete ? 250 : 0);
+      (this.level.totalReceivers > 0 && this.level.areReceiversComplete ? 250 : 0) +
+      (this.level.totalNodes > 0 && this.level.areNodesComplete ? 250 : 0);
     ctx.fillStyle = PALETTE.textPrimary;
     ctx.font = '600 12px "Segoe UI", system-ui, sans-serif';
     ctx.fillText(

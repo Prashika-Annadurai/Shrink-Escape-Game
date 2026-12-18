@@ -256,6 +256,7 @@ export const LEVEL_CONFIGS = Object.freeze([
     subtitle: 'Chamber 04 — High-Density Grid',
     accentColor: '#34d399',
     scaleRange: { min: 0.18, max: 1.0 },
+    allowFallOut: true,
     theme: {
       id: 'circuit',
       bgTop: '#05120e',
@@ -265,27 +266,124 @@ export const LEVEL_CONFIGS = Object.freeze([
       glowSecondary: 'rgba(56, 189, 248, 0.10)',
       accentColor: '#34d399',
     },
-    spawn: { x: 896, y: 508 },
+    spawn: { x: 904, y: 508 },
     platforms: [
-      { x: 0, y: 556, width: 1000, height: 44 },
-      { x: 110, y: 468, width: 150, height: 22 },
-      { x: 20, y: 384, width: 140, height: 22 },
-      { x: 190, y: 300, width: 240, height: 22 },
-      { x: 490, y: 224, width: 180, height: 22 },
-      { x: 740, y: 224, width: 210, height: 22 },
+      { x: 0, y: 556, width: 485, height: 44 },
+      { x: 560, y: 556, width: 440, height: 44 },
+      // Left precision ascent
+      { x: 30, y: 472, width: 115, height: 20 },
+      { x: 185, y: 390, width: 130, height: 20 },
+      // Upper horizontal moving shuttle
+      { x: 385, y: 312, width: 105, height: 20, moveAxis: 'x', moveRange: 55, moveSpeed: 1.6 },
+      // Upper-center & top-right motherboard decks
+      { x: 545, y: 306, width: 165, height: 22 },
+      { x: 755, y: 236, width: 220, height: 22 },
     ],
     obstacles: [
-      { x: 520, y: 496, width: 160, height: 24, type: 'narrowTunnel' },
-      { x: 450, y: 486, width: 18, height: 70, type: 'heightGate', allowedForm: 'tiny' },
-      { x: 320, y: 468, width: 24, height: 88, type: 'wall' },
-      { x: 270, y: 240, width: 130, height: 24, type: 'lowCeiling' },
+      // Lower-right circuit bus tunnel (Tiny passes for Core 1 & Switch 1)
+      { x: 685, y: 496, width: 140, height: 24, type: 'narrowTunnel' },
+      // Timed electric barrier 1 guarding Switch 1 exit
+      {
+        x: 650,
+        y: 486,
+        width: 14,
+        height: 70,
+        type: 'electricBarrier',
+        cycleDuration: 3.0,
+        activeStart: 1.5,
+        activeEnd: 2.6,
+        warningDuration: 0.5,
+      },
+      // Moving blade hazard patrolling lower-left floor
+      {
+        x: 310,
+        y: 528,
+        width: 28,
+        height: 28,
+        type: 'ventBlade',
+        moveAxis: 'x',
+        moveRange: 80,
+        moveSpeed: 2.1,
+      },
+      // Height gate before Switch 2
+      { x: 205, y: 320, width: 18, height: 70, type: 'heightGate', allowedForm: 'tiny' },
+      // Timed electric barrier 2 before upper-center deck
+      {
+        x: 520,
+        y: 230,
+        width: 14,
+        height: 76,
+        type: 'electricBarrier',
+        cycleDuration: 2.8,
+        activeStart: 1.3,
+        activeEnd: 2.4,
+        warningDuration: 0.5,
+      },
+      // Low ceiling guarding Core 2
+      { x: 570, y: 246, width: 115, height: 22, type: 'lowCeiling' },
+    ],
+    circuitSwitches: [
+      { id: 'sw4-1', x: 605, y: 538, sequenceOrder: 1, label: '1', nodeId: 'n4-1' },
+      { id: 'sw4-2', x: 270, y: 372, sequenceOrder: 2, label: '2', nodeId: 'n4-2' },
+      { id: 'sw4-3', x: 780, y: 218, sequenceOrder: 3, label: '3', nodeId: 'n4-3' },
+    ],
+    powerNodes: [
+      { id: 'n4-1', x: 540, y: 472, label: 'N-1' },
+      { id: 'n4-2', x: 345, y: 346, label: 'N-2' },
+      { id: 'n4-3', x: 855, y: 174, label: 'N-3' },
+    ],
+    conductors: [
+      {
+        fromId: 'sw4-1',
+        toId: 'n4-1',
+        points: [
+          { x: 605, y: 538 },
+          { x: 540, y: 538 },
+          { x: 540, y: 472 },
+        ],
+      },
+      {
+        fromId: 'sw4-2',
+        toId: 'n4-2',
+        points: [
+          { x: 270, y: 372 },
+          { x: 345, y: 372 },
+          { x: 345, y: 346 },
+        ],
+      },
+      {
+        fromId: 'sw4-3',
+        toId: 'n4-3',
+        points: [
+          { x: 780, y: 218 },
+          { x: 780, y: 174 },
+          { x: 855, y: 174 },
+        ],
+      },
+    ],
+    checkpoints: [{ id: 'cp4-1', x: 140, y: 556 }],
+    hints: [
+      {
+        id: 'circuit-seq',
+        x: 745,
+        y: 112,
+        title: 'CIRCUIT SEQUENCE: 1 → 2 → 3',
+        subtitle: 'Activate switches in order to power all 3 nodes',
+      },
+      {
+        id: 'electric-warn',
+        x: 260,
+        y: 112,
+        title: 'TIMED ELECTRIC BARRIERS',
+        subtitle: 'Cross during off-cycle & shrink for narrow buses',
+      },
     ],
     collectibles: [
-      { id: 'c4-1', x: 600, y: 538 },
-      { id: 'c4-2', x: 90, y: 352 },
-      { id: 'c4-3', x: 580, y: 192 },
+      { id: 'c4-1', x: 755, y: 538 },
+      { id: 'c4-2', x: 628, y: 288 },
+      { id: 'c4-3', x: 830, y: 212 },
     ],
-    portal: { x: 885, y: 186, radius: 22 },
+    portal: { x: 935, y: 198, radius: 22 },
   },
   {
     id: 5,

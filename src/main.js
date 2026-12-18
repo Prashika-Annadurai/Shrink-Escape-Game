@@ -131,6 +131,17 @@ function bootstrap() {
       onReceiverActivate: () => {
         sfx.playCheckpoint();
       },
+      onCircuitSwitch: () => {
+        sfx.playCheckpoint();
+      },
+      onCircuitError: () => {
+        sfx.playBlocked();
+        renderer.triggerShake(3.5, 0.14);
+      },
+      onAllNodesPowered: () => {
+        sfx.playPortalComplete();
+        renderer.triggerShake(3, 0.14);
+      },
       onRecover: (reason) => {
         if (reason === 'HAZARD HIT!') {
           sfx.playBlocked();
