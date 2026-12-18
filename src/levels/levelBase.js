@@ -17,6 +17,8 @@ export class LevelBase {
     this.subtitle = config.subtitle ?? '';
     this.accentColor = config.accentColor ?? '#38bdf8';
     this.scaleRange = config.scaleRange ?? { min: 0.25, max: 1.0 };
+    this.theme = config.theme ?? null;
+    this.spawn = config.spawn ? { ...config.spawn } : { x: 56, y: 508 };
 
     this.config = config;
     this.platforms = [];
@@ -121,6 +123,23 @@ export class LevelBase {
   }
 
   renderObjects(ctx, elapsedTime = 0) {
+    // Subtle start-point pad indicator
+    ctx.save();
+    const padX = this.spawn.x + 17;
+    const padY = this.spawn.y + 48;
+    ctx.strokeStyle = this.accentColor;
+    ctx.globalAlpha = 0.55;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(padX - 16, padY - 2);
+    ctx.lineTo(padX + 16, padY - 2);
+    ctx.stroke();
+    ctx.fillStyle = this.accentColor;
+    ctx.font = '700 8px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('START', padX, padY - 8);
+    ctx.restore();
+
     for (const obj of this.objects) {
       drawGameObject(ctx, { accentColor: this.accentColor, phase: elapsedTime, ...obj });
     }

@@ -1,8 +1,14 @@
-import { CANVAS_HEIGHT, CANVAS_WIDTH, GAME_STATES, RENDER_LAYERS } from './core/constants.js';
+import {
+  CANVAS_HEIGHT,
+  CANVAS_WIDTH,
+  GAME_STATES,
+  RENDER_LAYERS,
+  TOTAL_LEVELS,
+} from './core/constants.js';
 import { GameLoop } from './core/gameLoop.js';
 import { InputManager } from './core/inputManager.js';
 import { StateManager } from './core/stateManager.js';
-import { Player } from './entities/player.js';
+import { Player, PLAYER_FORMS } from './entities/player.js';
 import { LevelRegistry } from './levels/levelRegistry.js';
 import { Renderer } from './rendering/renderer.js';
 import { RenderScene } from './rendering/scene.js';
@@ -25,16 +31,60 @@ function bootstrap() {
   const input = new InputManager(window);
   const stateManager = new StateManager(GAME_STATES.LOADING);
   const levelRegistry = new LevelRegistry();
-  const activeLevel = levelRegistry.createLevel(1);
-  activeLevel.init();
 
-  const background = new GameBackground({
-    accentColor: activeLevel.accentColor,
-    showTitle: false,
-  });
+  const background = new GameBackground({ showTitle: false });
+  let activeLevel = null;
+  let player = null;
+  let hud = null;
 
-  const player = new Player({ x: 76, y: 508 });
-  const hud = new GameHUD({ player, level: activeLevel });
+  const syncSceneForState = (state) => {
+    scene.clear();
+    if (state === GAME_STATES.LOADING) {
+      scene.add(RENDER_LAYERS.UI, loadingScreen);
+      return;
+    }
+
+    scene.add(RENDER_LAYERS.BACKGROUND, background);
+    activeLevel.mountToScene(scene);
+    scene.add(RENDER_LAYERS.PLAYER, {
+      update: (deltaTime) => {
+        const solidColliders = activeLevel.getSolidCollidersForForm(player.form);
+        player.update(deltaTime, input, solidColliders);
+        activeLevel.update(deltaTime, player);
+
+        if (activeLevel.portalReached && activeLevel.id < TOTAL_LEVELS) {
+          loadLevel(activeLevel.id + 1);
+        }
+      },
+      render: (ctx) => player.render(ctx),
+    });
+    scene.add(RENDER_LAYERS.UI, hud);
+  };
+
+  const loadLevel = (levelId) => {
+    if (activeLevel) {
+      activeLevel.destroy();
+    }
+    activeLevel = levelRegistry.createLevel(levelId);
+    activeLevel.init();
+
+    if (activeLevel.theme) {
+      background.setTheme(activeLevel.theme);
+    } else {
+      background.setAccentColor(activeLevel.accentColor);
+    }
+
+    player = new Player({
+      x: activeLevel.spawn.x,
+      y: activeLevel.spawn.y,
+      initialForm: PLAYER_FORMS.LARGE,
+    });
+    hud = new GameHUD({ player, level: activeLevel });
+
+    if (!stateManager.is(GAME_STATES.LOADING)) {
+      syncSceneForState(stateManager.state);
+    }
+  };
 
   const loadingScreen = new LoadingScreen({
     onComplete: () => {
@@ -42,25 +92,7 @@ function bootstrap() {
     },
   });
 
-  const syncSceneForState = (state) => {
-    scene.clear();
-    if (state === GAME_STATES.LOADING) {
-      scene.add(RENDER_LAYERS.UI, loadingScreen);
-    } else {
-      scene.add(RENDER_LAYERS.BACKGROUND, background);
-      activeLevel.mountToScene(scene);
-      scene.add(RENDER_LAYERS.PLAYER, {
-        update: (deltaTime) => {
-          const solidColliders = activeLevel.getSolidCollidersForForm(player.form);
-          player.update(deltaTime, input, solidColliders);
-          activeLevel.update(deltaTime, player);
-        },
-        render: (ctx) => player.render(ctx),
-      });
-      scene.add(RENDER_LAYERS.UI, hud);
-    }
-  };
-
+  loadLevel(1);
   syncSceneForState(stateManager.state);
   stateManager.onChange((nextState) => syncSceneForState(nextState));
 
@@ -75,12 +107,13 @@ function bootstrap() {
     },
   });
 
-  // Expose read-only engine diagnostics for verification
+  // Expose read-only engine diagnostics & level switcher for testing
   window.__SHRINK_ESCAPE__ = Object.freeze({
     canvasSize: { width: renderer.logicalWidth, height: renderer.logicalHeight },
     getState: () => stateManager.state,
     getFps: () => Math.round(gameLoop.fps),
     getFrameCount: () => renderer.frameCount,
+    loadLevel: (id) => loadLevel(id),
     getPlayerState: () => ({
       form: player.form,
       x: Math.round(player.x),
@@ -94,6 +127,7 @@ function bootstrap() {
     }),
     getLevelState: () => ({
       id: activeLevel.id,
+      name: activeLevel.name,
       collectedCount: activeLevel.collectedCount,
       totalCollectibles: activeLevel.totalCollectibles,
       portalUnlocked: activeLevel.isPortalUnlocked,
