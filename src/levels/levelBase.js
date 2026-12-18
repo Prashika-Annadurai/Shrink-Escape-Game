@@ -703,31 +703,6 @@ export class LevelBase {
       drawHintBadge(ctx, { accentColor: this.accentColor, ...hint });
     }
 
-    for (const sw of this.circuitSwitches) {
-      if (sw.errorCooldown > 0) {
-        sw.errorCooldown = Math.max(0, sw.errorCooldown - deltaTime);
-      }
-      if (!sw.activated && overlapsCircleAABB(sw, player)) {
-        const res = activateCircuitSwitch(
-          this.circuitSwitches,
-          sw,
-          this.powerNodes,
-          this.conductors
-        );
-        if (res.status === 'activated') {
-          this.spawnBurstFeedback(sw.x, sw.y, PALETTE.accentEmerald, `CIRCUIT #${sw.sequenceOrder} ON!`);
-          this.callbacks.onCircuitSwitch?.(sw);
-          if (this.areNodesComplete) {
-            this.callbacks.onAllNodesPowered?.();
-          }
-        } else if (res.status === 'out_of_order' && sw.errorCooldown <= 0) {
-          sw.errorCooldown = 0.85;
-          this.spawnBurstFeedback(sw.x, sw.y, '#f87171', `ACTIVATE #${res.expectedOrder} FIRST!`);
-          this.callbacks.onCircuitError?.(sw, res.expectedOrder);
-        }
-      }
-    }
-
     for (const cp of this.checkpoints) {
       drawGameObject(ctx, {
         phase: elapsedTime,
