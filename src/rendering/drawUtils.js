@@ -86,48 +86,6 @@ export function drawPlatform(
 }
 
 /**
- * Draws an in-world tutorial/instruction badge floating above a puzzle section.
- */
-export function drawHintBadge(
-  ctx,
-  { x, y, title, subtitle = '', accentColor = PALETTE.accentCyan, active = true }
-) {
-  ctx.save();
-
-  ctx.font = '700 10px "Segoe UI", system-ui, sans-serif';
-  const titleW = ctx.measureText(title).width;
-  ctx.font = '500 10px "Segoe UI", system-ui, sans-serif';
-  const subW = subtitle ? ctx.measureText(subtitle).width : 0;
-
-  const boxW = Math.max(titleW, subW) + 22;
-  const boxH = subtitle ? 36 : 22;
-  const boxX = x - boxW / 2;
-  const boxY = y - boxH / 2;
-
-  ctx.fillStyle = active ? 'rgba(13, 18, 29, 0.86)' : 'rgba(13, 18, 29, 0.55)';
-  drawRoundedRect(ctx, boxX, boxY, boxW, boxH, 7);
-  ctx.fill();
-
-  ctx.strokeStyle = active ? accentColor : 'rgba(148, 163, 184, 0.25)';
-  ctx.lineWidth = 1.1;
-  ctx.stroke();
-
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = active ? accentColor : PALETTE.textMuted;
-  ctx.font = '700 10px "Segoe UI", system-ui, sans-serif';
-  ctx.fillText(title, x, subtitle ? boxY + 12 : y);
-
-  if (subtitle) {
-    ctx.fillStyle = active ? PALETTE.textPrimary : PALETTE.textMuted;
-    ctx.font = '500 10px "Segoe UI", system-ui, sans-serif';
-    ctx.fillText(subtitle, x, boxY + 25);
-  }
-
-  ctx.restore();
-}
-
-/**
  * Draws a reusable obstacle ('wall', 'lowCeiling', 'narrowTunnel', 'heightGate', 'barrier', 'hazard', or 'laser')
  * with clear visual feedback for blocked paths vs accessible routes.
  */
