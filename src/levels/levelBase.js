@@ -1,9 +1,10 @@
 import { RENDER_LAYERS } from '../core/constants.js';
+import { isColliderSolidForForm, overlapsCircleAABB } from '../physics/physics.js';
 import { drawGameObject, drawObstacle, drawPlatform } from '../rendering/drawUtils.js';
 
 /**
  * Base contract for all playable levels in SHRINK ESCAPE.
- * Provides modular, layer-based rendering hooks for platforms, obstacles, and objects.
+ * Provides modular, layer-based rendering and form-dependent collision/object hooks.
  */
 export class LevelBase {
   constructor(config) {
@@ -17,18 +18,75 @@ export class LevelBase {
     this.accentColor = config.accentColor ?? '#38bdf8';
     this.scaleRange = config.scaleRange ?? { min: 0.25, max: 1.0 };
 
-    this.platforms = config.platforms ? [...config.platforms] : [];
-    this.obstacles = config.obstacles ? [...config.obstacles] : [];
-    this.objects = config.objects ? [...config.objects] : [];
+    this.config = config;
+    this.platforms = [];
+    this.obstacles = [];
+    this.objects = [];
+    this.collectibles = [];
+    this.portal = null;
+
+    this.collectedCount = 0;
+    this.portalReached = false;
+    this.playerForm = 'large';
     this.initialized = false;
   }
 
   init() {
+    this.platforms = this.config.platforms ? this.config.platforms.map((p) => ({ ...p })) : [];
+    this.obstacles = this.config.obstacles ? this.config.obstacles.map((o) => ({ ...o })) : [];
+    this.objects = this.config.objects ? this.config.objects.map((obj) => ({ ...obj })) : [];
+    this.collectibles = this.config.collectibles
+      ? this.config.collectibles.map((c) => ({
+          radius: 11,
+          collected: false,
+          ...c,
+          type: 'collectible',
+        }))
+      : [];
+    this.portal = this.config.portal
+      ? { radius: 22, ...this.config.portal, type: 'portal' }
+      : null;
+
+    this.collectedCount = 0;
+    this.portalReached = false;
     this.initialized = true;
   }
 
-  update(_deltaTime) {
-    // Implemented by concrete level modules when gameplay is added.
+  get totalCollectibles() {
+    return this.collectibles.length;
+  }
+
+  get isPortalUnlocked() {
+    return this.collectedCount >= this.totalCollectibles;
+  }
+
+  /**
+   * Returns all solid colliders active for the given player form.
+   */
+  getSolidCollidersForForm(form) {
+    const activeObstacles = this.obstacles.filter((obstacle) =>
+      isColliderSolidForForm(obstacle, form)
+    );
+    return [...this.platforms, ...activeObstacles];
+  }
+
+  update(_deltaTime, player) {
+    if (!player) {
+      return;
+    }
+
+    this.playerForm = player.form;
+
+    for (const item of this.collectibles) {
+      if (!item.collected && overlapsCircleAABB(item, player)) {
+        item.collected = true;
+        this.collectedCount += 1;
+      }
+    }
+
+    if (this.portal && this.isPortalUnlocked && overlapsCircleAABB(this.portal, player)) {
+      this.portalReached = true;
+    }
   }
 
   /**
@@ -54,13 +112,35 @@ export class LevelBase {
 
   renderObstacles(ctx, elapsedTime = 0) {
     for (const obstacle of this.obstacles) {
-      drawObstacle(ctx, { phase: elapsedTime, ...obstacle });
+      drawObstacle(ctx, {
+        phase: elapsedTime,
+        playerForm: this.playerForm,
+        ...obstacle,
+      });
     }
   }
 
   renderObjects(ctx, elapsedTime = 0) {
     for (const obj of this.objects) {
       drawGameObject(ctx, { accentColor: this.accentColor, phase: elapsedTime, ...obj });
+    }
+
+    for (const item of this.collectibles) {
+      drawGameObject(ctx, {
+        accentColor: '#818cf8',
+        phase: elapsedTime,
+        ...item,
+      });
+    }
+
+    if (this.portal) {
+      drawGameObject(ctx, {
+        accentColor: this.accentColor,
+        phase: elapsedTime,
+        unlocked: this.isPortalUnlocked,
+        reached: this.portalReached,
+        ...this.portal,
+      });
     }
   }
 

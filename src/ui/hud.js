@@ -62,15 +62,31 @@ export class GameHUD {
     ctx.font = '600 11px "Segoe UI", system-ui, sans-serif';
     ctx.fillText('[E] SWAP', cardX + cardW - 18, cardY + 26.5);
 
-    // Subtle controls / level hint top-right
+    // Subtle controls / level & objective status top-right
     if (this.level) {
+      const total = this.level.totalCollectibles;
+      const collected = this.level.collectedCount;
+      const portalText = this.level.portalReached
+        ? 'PORTAL REACHED'
+        : this.level.isPortalUnlocked
+          ? 'EXIT READY'
+          : 'EXIT LOCKED';
+
       ctx.textAlign = 'right';
+      ctx.fillStyle = PALETTE.textPrimary;
+      ctx.font = '600 12px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText(
+        `CORES ${collected}/${total}  •  ${portalText}`,
+        980,
+        28
+      );
+
       ctx.fillStyle = 'rgba(148, 163, 184, 0.72)';
-      ctx.font = '500 12px "Segoe UI", system-ui, sans-serif';
+      ctx.font = '500 11px "Segoe UI", system-ui, sans-serif';
       ctx.fillText(
         `${this.level.name.toUpperCase()}  •  A/D Move  •  Space Jump  •  E Transform`,
         980,
-        34
+        46
       );
     }
 

@@ -50,7 +50,11 @@ function bootstrap() {
       scene.add(RENDER_LAYERS.BACKGROUND, background);
       activeLevel.mountToScene(scene);
       scene.add(RENDER_LAYERS.PLAYER, {
-        update: (deltaTime) => player.update(deltaTime, input, activeLevel.platforms),
+        update: (deltaTime) => {
+          const solidColliders = activeLevel.getSolidCollidersForForm(player.form);
+          player.update(deltaTime, input, solidColliders);
+          activeLevel.update(deltaTime, player);
+        },
         render: (ctx) => player.render(ctx),
       });
       scene.add(RENDER_LAYERS.UI, hud);
@@ -87,6 +91,13 @@ function bootstrap() {
       vy: Math.round(player.vy),
       isGrounded: player.isGrounded,
       animState: player.animState,
+    }),
+    getLevelState: () => ({
+      id: activeLevel.id,
+      collectedCount: activeLevel.collectedCount,
+      totalCollectibles: activeLevel.totalCollectibles,
+      portalUnlocked: activeLevel.isPortalUnlocked,
+      portalReached: activeLevel.portalReached,
     }),
     levelCount: levelRegistry.getAllConfigs().length,
   });
