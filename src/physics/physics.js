@@ -23,9 +23,35 @@ export function overlapsAABB(a, b) {
 }
 
 /**
+ * Circle-vs-AABB overlap check for collectibles and exit portals.
+ */
+export function overlapsCircleAABB(circle, rect) {
+  const closestX = Math.max(rect.x, Math.min(circle.x, rect.x + rect.width));
+  const closestY = Math.max(rect.y, Math.min(circle.y, rect.y + rect.height));
+  const dx = circle.x - closestX;
+  const dy = circle.y - closestY;
+  return dx * dx + dy * dy <= circle.radius * circle.radius;
+}
+
+/**
+ * Determines whether a collider is solid for the given player form.
+ * Height gates block forms that do not match `allowedForm`.
+ */
+export function isColliderSolidForForm(collider, form) {
+  if (collider.type === 'heightGate' && collider.allowedForm) {
+    return form !== collider.allowedForm;
+  }
+  return true;
+}
+
+/**
  * Checks whether a candidate AABB overlaps any solid collider or leaves world bounds.
  */
-export function hasSolidOverlap(rect, colliders = [], bounds = { width: CANVAS_WIDTH, height: CANVAS_HEIGHT }) {
+export function hasSolidOverlap(
+  rect,
+  colliders = [],
+  bounds = { width: CANVAS_WIDTH, height: CANVAS_HEIGHT }
+) {
   if (
     rect.x < 0 ||
     rect.x + rect.width > bounds.width ||
@@ -45,60 +71,77 @@ export function hasSolidOverlap(rect, colliders = [], bounds = { width: CANVAS_W
 }
 
 /**
- * Advances horizontal and vertical motion with separated-axis AABB platform
- * collision resolution and reliable ground detection.
+ * Advances horizontal and vertical motion using sub-stepped separated-axis AABB
+ * collision resolution to prevent tunneling and clipping at any speed or form size.
  */
-export function stepPlatformerPhysics(entity, platforms, deltaTime, bounds = { width: CANVAS_WIDTH, height: CANVAS_HEIGHT }) {
+export function stepPlatformerPhysics(
+  entity,
+  colliders,
+  deltaTime,
+  bounds = { width: CANVAS_WIDTH, height: CANVAS_HEIGHT }
+) {
   entity.wasGrounded = entity.isGrounded;
   entity.isGrounded = false;
 
-  // 1. Horizontal integration + X-axis platform resolution
-  entity.x += entity.vx * deltaTime;
+  const maxStepSize = 8;
+  const totalDx = Math.abs(entity.vx * deltaTime);
+  const totalDy = Math.abs(entity.vy * deltaTime);
+  const substeps = Math.min(
+    16,
+    Math.max(1, Math.ceil(Math.max(totalDx, totalDy) / maxStepSize))
+  );
+  const stepDt = deltaTime / substeps;
 
-  for (const platform of platforms) {
-    if (!overlapsAABB(entity, platform)) {
-      continue;
+  for (let step = 0; step < substeps; step += 1) {
+    // 1. Horizontal integration + X-axis resolution
+    entity.x += entity.vx * stepDt;
+
+    for (const collider of colliders) {
+      if (!overlapsAABB(entity, collider)) {
+        continue;
+      }
+      if (entity.vx > 0) {
+        entity.x = collider.x - entity.width;
+        entity.vx = 0;
+      } else if (entity.vx < 0) {
+        entity.x = collider.x + collider.width;
+        entity.vx = 0;
+      }
     }
-    if (entity.vx > 0) {
-      entity.x = platform.x - entity.width;
-      entity.vx = 0;
-    } else if (entity.vx < 0) {
-      entity.x = platform.x + platform.width;
-      entity.vx = 0;
+
+    if (entity.x < 0) {
+      entity.x = 0;
+      if (entity.vx < 0) entity.vx = 0;
+    } else if (entity.x + entity.width > bounds.width) {
+      entity.x = bounds.width - entity.width;
+      if (entity.vx > 0) entity.vx = 0;
     }
-  }
 
-  // Clamp to horizontal world bounds
-  if (entity.x < 0) {
-    entity.x = 0;
-    if (entity.vx < 0) entity.vx = 0;
-  } else if (entity.x + entity.width > bounds.width) {
-    entity.x = bounds.width - entity.width;
-    if (entity.vx > 0) entity.vx = 0;
-  }
+    // 2. Vertical integration + Y-axis resolution
+    entity.y += entity.vy * stepDt;
 
-  // 2. Vertical integration + Y-axis platform resolution
-  entity.y += entity.vy * deltaTime;
-
-  for (const platform of platforms) {
-    if (!overlapsAABB(entity, platform)) {
-      continue;
+    for (const collider of colliders) {
+      if (!overlapsAABB(entity, collider)) {
+        continue;
+      }
+      if (entity.vy > 0) {
+        entity.y = collider.y - entity.height;
+        entity.vy = 0;
+        entity.isGrounded = true;
+      } else if (entity.vy < 0) {
+        entity.y = collider.y + collider.height;
+        entity.vy = 0;
+      }
     }
-    if (entity.vy > 0) {
-      entity.y = platform.y - entity.height;
+
+    if (entity.y < 0) {
+      entity.y = 0;
+      if (entity.vy < 0) entity.vy = 0;
+    } else if (entity.y + entity.height >= bounds.height) {
+      entity.y = bounds.height - entity.height;
       entity.vy = 0;
       entity.isGrounded = true;
-    } else if (entity.vy < 0) {
-      entity.y = platform.y + platform.height;
-      entity.vy = 0;
     }
-  }
-
-  // Safety floor bound at bottom of canvas
-  if (entity.y + entity.height >= bounds.height) {
-    entity.y = bounds.height - entity.height;
-    entity.vy = 0;
-    entity.isGrounded = true;
   }
 
   entity.justLanded = !entity.wasGrounded && entity.isGrounded;

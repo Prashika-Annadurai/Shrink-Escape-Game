@@ -86,7 +86,8 @@ export function drawPlatform(
 }
 
 /**
- * Draws a reusable obstacle ('barrier', 'hazard', or 'laser').
+ * Draws a reusable obstacle ('wall', 'lowCeiling', 'narrowTunnel', 'heightGate', 'barrier', 'hazard', or 'laser')
+ * with clear visual feedback for blocked paths vs accessible routes.
  */
 export function drawObstacle(
   ctx,
@@ -98,11 +99,95 @@ export function drawObstacle(
     type = 'barrier',
     phase = 0,
     accentColor = '#f87171',
+    allowedForm = null,
+    playerForm = 'large',
   }
 ) {
   ctx.save();
 
-  if (type === 'laser') {
+  const isTiny = playerForm === 'tiny';
+
+  if (type === 'wall') {
+    const grad = ctx.createLinearGradient(x, y, x + width, y);
+    grad.addColorStop(0, '#1e293b');
+    grad.addColorStop(1, '#0f172a');
+    ctx.fillStyle = grad;
+    drawRoundedRect(ctx, x, y, width, height, 4);
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+    ctx.lineWidth = 1.25;
+    ctx.stroke();
+
+    // Vertical structural seam
+    if (width >= 16) {
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
+      ctx.beginPath();
+      ctx.moveTo(x + width / 2, y + 6);
+      ctx.lineTo(x + width / 2, y + height - 6);
+      ctx.stroke();
+    }
+  } else if (type === 'lowCeiling' || type === 'narrowTunnel') {
+    const grad = ctx.createLinearGradient(x, y, x, y + height);
+    grad.addColorStop(0, '#1e293b');
+    grad.addColorStop(1, '#0f172a');
+    ctx.fillStyle = grad;
+    drawRoundedRect(ctx, x, y, width, height, 4);
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.3)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Bottom clearance cue: emerald when Tiny can pass, amber/red when Large is blocked
+    const cueColor = isTiny ? PALETTE.accentEmerald : '#f59e0b';
+    ctx.fillStyle = cueColor;
+    drawRoundedRect(ctx, x + 2, y + height - 3.5, Math.max(width - 4, 0), 2.5, 1.5);
+    ctx.fill();
+
+    if (type === 'narrowTunnel' && width >= 60) {
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = isTiny ? 'rgba(52, 211, 153, 0.85)' : 'rgba(251, 191, 36, 0.85)';
+      ctx.font = '700 9px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText(isTiny ? 'TINY PASSAGE • OPEN' : 'NARROW • SHRINK [E]', x + width / 2, y + height / 2);
+    }
+  } else if (type === 'heightGate') {
+    const accessible = allowedForm ? playerForm === allowedForm : true;
+    const pulse = 0.65 + 0.35 * Math.sin(phase * 4);
+
+    if (accessible) {
+      // Open passable frame
+      ctx.fillStyle = 'rgba(52, 211, 153, 0.08)';
+      drawRoundedRect(ctx, x, y, width, height, 4);
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(52, 211, 153, 0.55)';
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else {
+      // Solid blocked energy gate
+      ctx.fillStyle = `rgba(248, 113, 113, ${0.18 * pulse})`;
+      drawRoundedRect(ctx, x, y, width, height, 4);
+      ctx.fill();
+
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.85 * pulse})`;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Horizontal energy bars
+      ctx.strokeStyle = 'rgba(254, 202, 202, 0.7)';
+      ctx.lineWidth = 1.5;
+      for (let by = y + 10; by < y + height - 6; by += 12) {
+        ctx.beginPath();
+        ctx.moveTo(x + 3, by);
+        ctx.lineTo(x + width - 3, by);
+        ctx.stroke();
+      }
+    }
+  } else if (type === 'laser') {
     const pulse = 0.65 + 0.35 * Math.sin(phase * 4);
     const midY = y + height / 2;
 
@@ -174,25 +259,45 @@ export function drawGameObject(
     type = 'box',
     phase = 0,
     accentColor = PALETTE.accentCyan,
+    collected = false,
+    unlocked = true,
+    reached = false,
   }
 ) {
+  if (type === 'collectible' && collected) {
+    return;
+  }
+
   ctx.save();
 
   if (type === 'portal') {
     const pulse = 1 + Math.sin(phase * 2.5) * 0.06;
-    drawGlowCircle(ctx, x, y, radius * 1.6 * pulse, 'rgba(56, 189, 248, 0.22)');
+    const portalColor = reached ? PALETTE.accentEmerald : unlocked ? accentColor : '#64748b';
+    const glowColor = reached
+      ? 'rgba(52, 211, 153, 0.32)'
+      : unlocked
+        ? 'rgba(56, 189, 248, 0.24)'
+        : 'rgba(100, 116, 139, 0.14)';
 
-    ctx.strokeStyle = accentColor;
-    ctx.lineWidth = 2.5;
+    drawGlowCircle(ctx, x, y, radius * 1.65 * pulse, glowColor);
+
+    ctx.strokeStyle = portalColor;
+    ctx.lineWidth = 2.75;
     ctx.beginPath();
     ctx.arc(x, y, radius * pulse, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(224, 242, 254, 0.75)';
-    ctx.lineWidth = 1.25;
+    ctx.strokeStyle = unlocked ? 'rgba(224, 242, 254, 0.8)' : 'rgba(148, 163, 184, 0.45)';
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.arc(x, y, radius * 0.62, phase, phase + Math.PI * 1.4);
     ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = portalColor;
+    ctx.font = '700 9px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(reached ? 'EXITED' : unlocked ? 'EXIT' : 'LOCKED', x, y + radius + 12);
   } else if (type === 'shrinkPad') {
     ctx.fillStyle = 'rgba(52, 211, 153, 0.16)';
     drawRoundedRect(ctx, x, y, width, height, 5);
