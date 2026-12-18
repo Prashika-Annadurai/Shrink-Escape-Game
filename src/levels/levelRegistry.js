@@ -16,6 +16,8 @@ export const LEVEL_CONFIGS = Object.freeze([
       { x: 0, y: 556, width: 1000, height: 44 },
       { x: 140, y: 452, width: 180, height: 22 },
       { x: 400, y: 372, width: 200, height: 22 },
+      // Narrow 36px clearance passage: Tiny (26px) passes, Large (48px) is blocked
+      { x: 520, y: 496, width: 130, height: 24 },
       { x: 680, y: 292, width: 190, height: 22 },
       { x: 220, y: 230, width: 140, height: 22 },
     ],

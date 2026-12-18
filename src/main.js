@@ -7,6 +7,7 @@ import { LevelRegistry } from './levels/levelRegistry.js';
 import { Renderer } from './rendering/renderer.js';
 import { RenderScene } from './rendering/scene.js';
 import { GameBackground } from './ui/background.js';
+import { GameHUD } from './ui/hud.js';
 import { LoadingScreen } from './ui/loadingScreen.js';
 
 function bootstrap() {
@@ -33,6 +34,7 @@ function bootstrap() {
   });
 
   const player = new Player({ x: 76, y: 508 });
+  const hud = new GameHUD({ player, level: activeLevel });
 
   const loadingScreen = new LoadingScreen({
     onComplete: () => {
@@ -51,6 +53,7 @@ function bootstrap() {
         update: (deltaTime) => player.update(deltaTime, input, activeLevel.platforms),
         render: (ctx) => player.render(ctx),
       });
+      scene.add(RENDER_LAYERS.UI, hud);
     }
   };
 
@@ -75,8 +78,11 @@ function bootstrap() {
     getFps: () => Math.round(gameLoop.fps),
     getFrameCount: () => renderer.frameCount,
     getPlayerState: () => ({
+      form: player.form,
       x: Math.round(player.x),
       y: Math.round(player.y),
+      width: player.width,
+      height: player.height,
       vx: Math.round(player.vx),
       vy: Math.round(player.vy),
       isGrounded: player.isGrounded,
