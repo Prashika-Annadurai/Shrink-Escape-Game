@@ -80,6 +80,7 @@ function bootstrap() {
           return;
         }
 
+        activeLevel.carryPlayerOnPlatforms(player);
         const solidColliders = activeLevel.getSolidCollidersForForm(player.form);
         player.update(deltaTime, input, solidColliders, {
           width: CANVAS_WIDTH,
@@ -117,8 +118,18 @@ function bootstrap() {
       onCheckpoint: () => {
         sfx.playCheckpoint();
       },
-      onRecover: () => {
-        renderer.triggerShake(4, 0.16);
+      onTargetActivate: () => {
+        sfx.playCheckpoint();
+      },
+      onTargetsLocked: () => {
+        sfx.playPortalComplete();
+        renderer.triggerShake(3, 0.14);
+      },
+      onRecover: (reason) => {
+        if (reason === 'HAZARD HIT!') {
+          sfx.playBlocked();
+        }
+        renderer.triggerShake(4.5, 0.18);
       },
       onPortalComplete: () => {
         sfx.playPortalComplete();

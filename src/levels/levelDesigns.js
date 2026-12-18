@@ -65,6 +65,7 @@ export const LEVEL_CONFIGS = Object.freeze([
     subtitle: 'Chamber 02 — Narrow Passages',
     accentColor: '#60a5fa',
     scaleRange: { min: 0.3, max: 1.0 },
+    allowFallOut: true,
     theme: {
       id: 'conduit',
       bgTop: '#070d1a',
@@ -74,26 +75,78 @@ export const LEVEL_CONFIGS = Object.freeze([
       glowSecondary: 'rgba(56, 189, 248, 0.10)',
       accentColor: '#60a5fa',
     },
-    spawn: { x: 56, y: 508 },
+    spawn: { x: 46, y: 508 },
     platforms: [
-      { x: 0, y: 556, width: 1000, height: 44 },
-      { x: 110, y: 468, width: 130, height: 22 },
-      { x: 280, y: 384, width: 220, height: 22 },
-      { x: 620, y: 468, width: 140, height: 22 },
-      { x: 760, y: 384, width: 140, height: 22 },
-      { x: 820, y: 298, width: 150, height: 22 },
+      { x: 0, y: 556, width: 390, height: 44 },
+      { x: 460, y: 556, width: 540, height: 44 },
+      // Horizontal moving shuttle
+      { x: 150, y: 472, width: 110, height: 20, moveAxis: 'x', moveRange: 70, moveSpeed: 1.3 },
+      // Upper-left duct platforms
+      { x: 270, y: 386, width: 140, height: 22 },
+      { x: 70, y: 304, width: 165, height: 22 },
+      // Vertical moving elevator
+      { x: 520, y: 416, width: 100, height: 20, moveAxis: 'y', moveRange: 58, moveSpeed: 1.5 },
+      // Mid-right conduit platform
+      { x: 660, y: 368, width: 185, height: 22 },
     ],
     obstacles: [
-      { x: 330, y: 324, width: 140, height: 24, type: 'narrowTunnel' },
-      { x: 530, y: 468, width: 24, height: 88, type: 'wall' },
-      { x: 575, y: 486, width: 18, height: 70, type: 'heightGate', allowedForm: 'tiny' },
+      // Timed vent laser on lower-left route
+      {
+        x: 310,
+        y: 492,
+        width: 14,
+        height: 64,
+        type: 'timedLaser',
+        cycleDuration: 3.2,
+        activeStart: 1.6,
+        activeEnd: 2.8,
+        warningDuration: 0.6,
+      },
+      // Upper narrow tunnel (Tiny passes)
+      { x: 110, y: 244, width: 95, height: 22, type: 'narrowTunnel' },
+      // Mid-right height gate (Tiny passes to Target B)
+      { x: 690, y: 298, width: 18, height: 70, type: 'heightGate', allowedForm: 'tiny' },
+      // Moving ventilation blade on lower-right floor
+      {
+        x: 685,
+        y: 528,
+        width: 30,
+        height: 28,
+        type: 'ventBlade',
+        moveAxis: 'x',
+        moveRange: 68,
+        moveSpeed: 1.8,
+      },
+      // Low ceiling guarding Core 3
+      { x: 790, y: 494, width: 95, height: 24, type: 'lowCeiling' },
+    ],
+    checkpoints: [{ id: 'cp2-1', x: 485, y: 556 }],
+    targets: [
+      { id: 't2-1', x: 90, y: 286, label: 'SW-A', linkDuration: 14 },
+      { id: 't2-2', x: 785, y: 350, label: 'SW-B', linkDuration: 14 },
+    ],
+    hints: [
+      {
+        id: 'vent-hazard',
+        x: 240,
+        y: 120,
+        title: 'TIMED VENT HAZARDS',
+        subtitle: 'Watch amber warnings & ride moving platforms',
+      },
+      {
+        id: 'dual-targets',
+        x: 720,
+        y: 120,
+        title: 'DUAL TARGETS REQUIRED',
+        subtitle: 'Activate SW-A & SW-B within 14s to unlock exit',
+      },
     ],
     collectibles: [
-      { id: 'c2-1', x: 400, y: 366 },
-      { id: 'c2-2', x: 660, y: 534 },
-      { id: 'c2-3', x: 830, y: 352 },
+      { id: 'c2-1', x: 205, y: 436 },
+      { id: 'c2-2', x: 158, y: 284 },
+      { id: 'c2-3', x: 838, y: 536 },
     ],
-    portal: { x: 910, y: 260, radius: 22 },
+    portal: { x: 936, y: 518, radius: 22 },
   },
   {
     id: 3,
