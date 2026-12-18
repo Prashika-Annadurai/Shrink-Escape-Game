@@ -170,7 +170,7 @@ export const LEVEL_CONFIGS = Object.freeze([
       { x: 20, y: 220, width: 175, height: 22 },
       { x: 245, y: 220, width: 130, height: 22 },
       // Mid-left Prism 2 platform
-      { x: 240, y: 422, width: 150, height: 22 },
+      { x: 270, y: 422, width: 150, height: 22 },
       // Mid-chamber laser-guarded ledge (Core 2)
       { x: 425, y: 306, width: 110, height: 20 },
       // Lower floor separated by pit
@@ -218,8 +218,8 @@ export const LEVEL_CONFIGS = Object.freeze([
     ],
     emitters: [{ id: 'e3-1', x: 36, y: 196, dir: { x: 1, y: 0 }, color: '#a78bfa' }],
     prisms: [
-      { id: 'p3-1', x: 310, y: 196, dirIndex: 0 },
-      { id: 'p3-2', x: 310, y: 398, dirIndex: 3 },
+      { id: 'p3-1', x: 395, y: 196, dirIndex: 0 },
+      { id: 'p3-2', x: 395, y: 398, dirIndex: 3 },
       { id: 'p3-3', x: 740, y: 398, dirIndex: 1 },
     ],
     receivers: [
